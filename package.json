@@ -1,0 +1,12 @@
+{
+    "name": "Siemens_COE-Manufacturing",
+    "description": "Data flows for siemens coe manufacturing project",
+    "version": "",
+    "dependencies": {},
+    "node-red": {
+        "settings": {
+            "flowFile": "flows.json",
+            "credentialsFile": "flows_cred.json"
+        }
+    }
+}
