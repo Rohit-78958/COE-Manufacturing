@@ -2,7 +2,9 @@
     "name": "Siemens_COE-Manufacturing",
     "description": "Data flows for siemens coe manufacturing project",
     "version": "",
-    "dependencies": {},
+    "dependencies": {
+        "node-red-contrib-s7": "3.1.3"
+    },
     "node-red": {
         "settings": {
             "flowFile": "flows.json",
