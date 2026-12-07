@@ -1,0 +1,12 @@
+{
+    "name": "Siemens_COE-Manufacturing",
+    "description": "Flows for syncing data between Mendix, PLC and AMR",
+    "version": "0.0.1",
+    "dependencies": {},
+    "node-red": {
+        "settings": {
+            "flowFile": "flows.json",
+            "credentialsFile": "flows_cred.json"
+        }
+    }
+}
