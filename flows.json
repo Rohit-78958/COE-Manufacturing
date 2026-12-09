@@ -537,6 +537,7 @@
         "id": "cfg_init_inject",
         "type": "inject",
         "z": "tab_configurations",
+        "d": true,
         "name": "Initialize System on Startup",
         "props": [
             {
@@ -562,6 +563,7 @@
         "id": "cfg_init_func",
         "type": "function",
         "z": "tab_configurations",
+        "d": true,
         "name": "Set Global Parameters & Endpoints",
         "func": "// Global Hardware & Network Configuration\n//global.set(\"PLC_IP\", \"192.168.0.121\");to_be_changed_back \n// global.set(\"PLC_IP\", \"192.168.0.121\");//testing \n\n// global.set(\"PLC_RACK\", 0);\n// global.set(\"PLC_SLOT\", 1);\n\n// Mendix Base Endpoints\nconst MENDIX_BASE = \"http://146.122.191.140:8080\";\n//const MENDIX_BASE_AMR = \"http://146.122.191.140:8080\";to_be_changed_back \n// const MENDIX_BASE = \"http://192.168.1.137:8081\";//testing\n\n\nglobal.set(\"MENDIX_ENDPOINTS\", {\n  operation_status: MENDIX_BASE + \"/rest/operation/v1/Status\",\n  bolt_data:        MENDIX_BASE + \"/rest/datacollection/v1/Bolt\",\n  press_data:       MENDIX_BASE + \"/rest/datacollection/v1/Press\",\n  vision_data:      MENDIX_BASE + \"/rest/parameterlist/v1/List\",\n  kitting_status:   MENDIX_BASE + \"/rest/kitting/v1/Status\",\n  transport_order:  MENDIX_BASE + \"/rest/transportorder/v1/transportorder\",\n  confirmation:     MENDIX_BASE + \"/rest/confirmationforamr/v1/Confirmation\",\n  amr_status_url:   MENDIX_BASE + \"/rest/transportorder/v1/AMRStatus\"\n});\n// AMR Endpoints\nconst AMR_BASE = \"http://192.168.1.40\";\n\nglobal.set(\"AMR_ENDPOINTS\", {\n  get_task:           AMR_BASE + \":8080/dynamo/amr_get_task\",\n  run_conveyor:       AMR_BASE + \":3036/dynamo/amr_run_conveyor\",\n  asrs_drop:          AMR_BASE + \":8080/dynamo/amr_pallet_at_asrs_drop\",\n  pallet_at_station1: AMR_BASE + \":8080/dynamo/amr_pallet_at_station1\",\n  ui_errors:          AMR_BASE + \":7071/all_errors\"\n});\n\n// global.set(\"AMR_ENDPOINTS\", {\n//   get_task: \"http://192.168.1.59:8080/dynamo/amr_get_task\",\n//   run_conveyor: \"http://192.168.1.59:3036/dynamo/amr_run_conveyor\",\n//   asrs_drop: \"http://192.168.1.59:8080/dynamo/amr_pallet_at_asrs_drop\",\n//   pallet_at_station1: \"http://192.168.1.59:8080/dynamo/amr_pallet_at_station1\",\n//   ui_errors: \"http://192.168.1.59:8080/dynamo/amr_ui_errors\"\n// });//testing\n\n// In-Memory Task Cache & Fallback Queues\n// if (!global.get(\"AMR_TASKS\")) {\n//   global.set(\"AMR_TASKS\", {});\n// }\nif (!global.get(\"WO_QUEUE\",\"file\")) {\n  global.set(\"WO_QUEUE\", [],\"file\");\n}\n\nnode.warn(\"COE Global Configurations Initialized successfully.\");\nmsg.payload = { status: \"initialized\", timestamp: new Date().toISOString() };\nreturn msg;",
         "outputs": 1,
@@ -582,6 +584,7 @@
         "id": "cfg_init_debug",
         "type": "debug",
         "z": "tab_configurations",
+        "d": true,
         "name": "Init Log",
         "active": true,
         "tosidebar": true,
@@ -756,6 +759,218 @@
                 "cfg_tasks_func"
             ]
         ]
+    },
+    {
+        "id": "2561ec750912598a",
+        "type": "inject",
+        "z": "tab_configurations",
+        "name": "",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 130,
+        "y": 580,
+        "wires": [
+            [
+                "8044ecad77874bfd"
+            ]
+        ]
+    },
+    {
+        "id": "8044ecad77874bfd",
+        "type": "file in",
+        "z": "tab_configurations",
+        "name": "",
+        "filename": "/cfg-data/coe-config.json",
+        "filenameType": "str",
+        "format": "utf8",
+        "chunk": false,
+        "sendError": false,
+        "encoding": "none",
+        "allProps": false,
+        "x": 330,
+        "y": 580,
+        "wires": [
+            [
+                "00f599085dd20505"
+            ]
+        ]
+    },
+    {
+        "id": "167f4fc7b94d4348",
+        "type": "change",
+        "z": "tab_configurations",
+        "name": "",
+        "rules": [
+            {
+                "t": "set",
+                "p": "schema",
+                "pt": "msg",
+                "to": "{\"$schema\":\"http://json-schema.org/draft-07/schema#\",\"type\":\"object\",\"required\":[\"mendix\",\"amr\"],\"additionalProperties\":false,\"properties\":{\"mendix\":{\"type\":\"object\",\"required\":[\"base_url\",\"paths\"],\"properties\":{\"base_url\":{\"type\":\"string\",\"pattern\":\"^https?://[^\\\\s/$.?#].[^\\\\s]*$\"},\"paths\":{\"type\":\"object\",\"required\":[\"operation_status\",\"bolt_data\",\"press_data\",\"vision_data\",\"kitting_status\",\"transport_order\",\"confirmation\",\"amr_status_url\"],\"additionalProperties\":false,\"patternProperties\":{\"^.*$\":{\"type\":\"string\",\"pattern\":\"^/.*\"}}}}},\"amr\":{\"type\":\"object\",\"required\":[\"base_url\",\"endpoints\"],\"properties\":{\"base_url\":{\"type\":\"string\",\"pattern\":\"^https?://[^\\\\s/$.?#].[^\\\\s]*$\"},\"endpoints\":{\"type\":\"object\",\"required\":[\"get_task\",\"run_conveyor\",\"asrs_drop\",\"pallet_at_station1\",\"ui_errors\"],\"additionalProperties\":false,\"patternProperties\":{\"^.*$\":{\"type\":\"string\",\"pattern\":\"^:[0-9]{1,5}/.*\"}}}}}}}",
+                "tot": "json"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 680,
+        "y": 580,
+        "wires": [
+            [
+                "c2a4b441b4212db7"
+            ]
+        ]
+    },
+    {
+        "id": "00f599085dd20505",
+        "type": "json",
+        "z": "tab_configurations",
+        "name": "",
+        "property": "payload",
+        "action": "obj",
+        "pretty": false,
+        "x": 510,
+        "y": 580,
+        "wires": [
+            [
+                "167f4fc7b94d4348"
+            ]
+        ]
+    },
+    {
+        "id": "c2a4b441b4212db7",
+        "type": "json",
+        "z": "tab_configurations",
+        "name": "",
+        "property": "payload",
+        "action": "obj",
+        "pretty": false,
+        "x": 750,
+        "y": 640,
+        "wires": [
+            [
+                "58f76fd71b2f8d98"
+            ]
+        ]
+    },
+    {
+        "id": "58f76fd71b2f8d98",
+        "type": "function",
+        "z": "tab_configurations",
+        "name": "function 2",
+        "func": "let cfg = msg.payload\n\ntry {\n\n    // 3. Build and set MENDIX_ENDPOINTS dynamically\n    const MENDIX_BASE = cfg.mendix.base_url;\n    const mendixEndpoints = {};\n    for (const [key, path] of Object.entries(cfg.mendix.paths)) {\n        mendixEndpoints[key] = MENDIX_BASE + path;\n    }\n    global.set(\"MENDIX_ENDPOINTS\", mendixEndpoints);\n\n    // 4. Build and set AMR_ENDPOINTS dynamically\n    const AMR_BASE = cfg.amr.base_url;\n    const amrEndpoints = {};\n    for (const [key, suffix] of Object.entries(cfg.amr.endpoints)) {\n        amrEndpoints[key] = AMR_BASE + suffix;\n    }\n    global.set(\"AMR_ENDPOINTS\", amrEndpoints);\n\n    // 5. Persistent File Queue\n    if (!global.get(\"WO_QUEUE\", \"file\")) {\n        global.set(\"WO_QUEUE\", [], \"file\");\n    }\n\n    node.warn(\"COE Global Configurations Initialized successfully\");\n    msg.payload = {\n        status: \"initialized\",\n        timestamp: new Date().toISOString()\n    };\n    return msg;\n\n} catch (err) {\n    node.error(\"Failed to load COE configuration from\" + \": \" + err.message, msg);\n    return null;\n}\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 280,
+        "y": 740,
+        "wires": [
+            [
+                "ad554efbf8694df3"
+            ]
+        ]
+    },
+    {
+        "id": "ad554efbf8694df3",
+        "type": "debug",
+        "z": "tab_configurations",
+        "name": "debug 2",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 500,
+        "y": 760,
+        "wires": []
+    },
+    {
+        "id": "d21135461a90f9e7",
+        "type": "inject",
+        "z": "tab_configurations",
+        "name": "",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 140,
+        "y": 940,
+        "wires": [
+            [
+                "62b907b06191ef58"
+            ]
+        ]
+    },
+    {
+        "id": "62b907b06191ef58",
+        "type": "exec",
+        "z": "tab_configurations",
+        "command": "id ; ls -ld /cfg-data /publish /data",
+        "addpay": "",
+        "append": "",
+        "useSpawn": "false",
+        "timer": "",
+        "winHide": false,
+        "oldrc": false,
+        "name": "",
+        "x": 350,
+        "y": 940,
+        "wires": [
+            [
+                "cb0693aa7f38aa34"
+            ],
+            [],
+            []
+        ]
+    },
+    {
+        "id": "cb0693aa7f38aa34",
+        "type": "debug",
+        "z": "tab_configurations",
+        "name": "debug 1",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 640,
+        "y": 940,
+        "wires": []
     },
     {
         "id": "e4ea255dd62d7455",
