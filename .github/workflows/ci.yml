@@ -1,4 +1,4 @@
-name: CI
+name: CI-Node-Red
 
 on:
   pull_request:
