@@ -766,6 +766,17 @@
         ]
     },
     {
+        "id": "db763a71e038f8ad",
+        "type": "subflow:eb215f26ea0f2ebd",
+        "z": "tab_configurations",
+        "name": "",
+        "x": 210,
+        "y": 640,
+        "wires": [
+            []
+        ]
+    },
+    {
         "id": "e4ea255dd62d7455",
         "type": "http in",
         "z": "35544751eb2cc324",
