@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   validate:
-    name: Validate Node-RED flow files
+    
     runs-on: ubuntu-latest
 
     steps:
