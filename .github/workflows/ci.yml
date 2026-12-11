@@ -1,3 +1,4 @@
+
 name: CI-Node-Red
 
 on:
@@ -20,6 +21,7 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Check out repository
@@ -39,17 +41,20 @@ jobs:
             node-red@5.0.10 \
             node-red-contrib-s7@3.1.3
 
-
-      - name: Start Node-RED and verify health
+      - name: Start Node-RED and validate flows
         shell: bash
         run: |
           set -Eeuo pipefail
 
           NODE_RED="$RUNNER_TEMP/node-red/node_modules/node-red/red.js"
           LOG_FILE="$RUNNER_TEMP/node-red.log"
+          HOME_FILE="$RUNNER_TEMP/home.html"
           HEALTH_FILE="$RUNNER_TEMP/health.json"
+          CURL_ERROR="$RUNNER_TEMP/curl-error.log"
 
-          echo "Starting Node-RED..."
+          echo "======================================"
+          echo "          STARTING NODE-RED"
+          echo "======================================"
 
           node "$NODE_RED" \
             --userDir "$RUNNER_TEMP/node-red" \
@@ -68,57 +73,172 @@ jobs:
           }
           trap cleanup EXIT
 
-          echo "Waiting for Node-RED health endpoint..."
+          # --------------------------------
+          # FLOW LOADING VALIDATION
+          # --------------------------------
+
+          echo ""
+          echo "======================================"
+          echo "       FLOW LOADING VALIDATION"
+          echo "======================================"
+
+          FLOWS_STARTED=false
+
+          for attempt in {1..30}; do
+
+            if ! kill -0 "$NODE_RED_PID" 2>/dev/null; then
+              echo "ERROR: Node-RED stopped during startup."
+              cat "$LOG_FILE"
+              exit 1
+            fi
+
+            # Check for missing Node-RED node types.
+            if grep -Fq "Waiting for missing types to be registered" "$LOG_FILE"; then
+              echo "ERROR: Missing Node-RED node types detected."
+              cat "$LOG_FILE"
+              exit 1
+            fi
+
+            # Check for successful flow startup.
+            if grep -Fq "Started flows" "$LOG_FILE"; then
+              FLOWS_STARTED=true
+              echo "SUCCESS: Node-RED reports Started flows."
+              break
+            fi
+
+            echo "Attempt $attempt/30: Waiting for flows to start..."
+            sleep 1
+          done
+
+          if [ "$FLOWS_STARTED" != "true" ]; then
+            echo "ERROR: Node-RED did not confirm flow startup."
+            cat "$LOG_FILE"
+            exit 1
+          fi
+
+          echo "Flow loading validation passed."
+
+          # --------------------------------
+          # HOMEPAGE AVAILABILITY CHECK
+          # --------------------------------
+
+          echo ""
+          echo "======================================"
+          echo "       HOMEPAGE AVAILABILITY"
+          echo "======================================"
+
+          HOMEPAGE_READY=false
+
+          for attempt in {1..30}; do
+
+            if ! kill -0 "$NODE_RED_PID" 2>/dev/null; then
+              echo "ERROR: Node-RED process stopped."
+              cat "$LOG_FILE"
+              exit 1
+            fi
+
+            if curl -fsS \
+              http://127.0.0.1:1880/ \
+              -o "$HOME_FILE" \
+              2>"$CURL_ERROR"; then
+
+              HOMEPAGE_READY=true
+              echo "Homepage is responding."
+              break
+            fi
+
+            echo "Attempt $attempt/30: Homepage not ready."
+            sleep 1
+          done
+
+          if [ "$HOMEPAGE_READY" != "true" ]; then
+            echo "ERROR: Node-RED homepage is unreachable."
+            cat "$CURL_ERROR"
+            cat "$LOG_FILE"
+            exit 1
+          fi
+
+          echo ""
+          echo "========== HOMEPAGE RESPONSE =========="
+          cat "$HOME_FILE"
+          echo ""
+
+          # --------------------------------
+          # HEALTH ENDPOINT CHECK
+          # --------------------------------
+
+          echo ""
+          echo "======================================"
+          echo "          HEALTH CHECK"
+          echo "======================================"
 
           HEALTHY=false
 
           for attempt in {1..30}; do
 
-            # Check whether Node-RED is still running.
             if ! kill -0 "$NODE_RED_PID" 2>/dev/null; then
-              echo "ERROR: Node-RED process stopped unexpectedly."
+              echo "ERROR: Node-RED process stopped."
               cat "$LOG_FILE"
               exit 1
             fi
 
-            # Try the health endpoint.
             if curl -fsS \
               http://127.0.0.1:1880/health \
-              -o "$HEALTH_FILE"; then
+              -o "$HEALTH_FILE" \
+              2>"$CURL_ERROR"; then
 
               echo "Health endpoint responded."
 
-              # Validate the health response.
+              echo ""
+              echo "========== HEALTH RESPONSE =========="
+              cat "$HEALTH_FILE"
+              echo ""
+
               if node -e '
                 const fs = require("fs");
+
                 const health = JSON.parse(
                   fs.readFileSync(process.argv[1], "utf8")
                 );
 
+                console.log("Application status:", health.status);
+
                 if (health.status !== "running") {
-                  console.error("Invalid health status:", health.status);
+                  console.error("Health validation failed.");
                   process.exit(1);
                 }
 
-                console.log("Node-RED health check passed.");
+                console.log("Health validation passed.");
               ' "$HEALTH_FILE"; then
+
                 HEALTHY=true
                 break
+
               else
                 echo "ERROR: Health response validation failed."
-                cat "$HEALTH_FILE"
                 exit 1
               fi
             fi
 
-            echo "Attempt $attempt/30: Node-RED is not ready yet."
+            echo "Attempt $attempt/30: Health endpoint not ready."
             sleep 1
           done
 
           if [ "$HEALTHY" != "true" ]; then
             echo "ERROR: Node-RED failed to become healthy."
-            echo "========== Node-RED startup logs =========="
+            cat "$CURL_ERROR"
+            echo ""
+            echo "========== NODE-RED STARTUP LOGS =========="
             cat "$LOG_FILE"
             exit 1
           fi
+
+          # --------------------------------
+          # FINAL RESULT
+          # --------------------------------
+
+          echo ""
+          echo "======================================"
+          echo "        ALL CI CHECKS PASSED"
+          echo "======================================"
 
