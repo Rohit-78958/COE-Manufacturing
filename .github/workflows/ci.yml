@@ -19,7 +19,6 @@ concurrency:
 
 jobs:
   validate:
-    
     runs-on: ubuntu-latest
 
     steps:
@@ -31,55 +30,51 @@ jobs:
         with:
           node-version: 26
 
-
-      - name: Install Node-RED for CI 
+      - name: Install Node-RED for CI
         run: |
           npm install \
-           --prefix "$RUNNER_TEMP/node-red" \
-           --no-audit \
-           --no-fund \
-           node-red@5.0.10 \
-           node-red-contrib-s7@3.1.3
+            --prefix "$RUNNER_TEMP/node-red" \
+            --no-audit \
+            --no-fund \
+            node-red@5.0.10 \
+            node-red-contrib-s7@3.1.3
 
+      - name: Start Node-RED
+        run: |
+          node "$RUNNER_TEMP/node-red/node_modules/node-red/red.js" \
+            --userDir "$RUNNER_TEMP/node-red" \
+            --port 1880 \
+            "$GITHUB_WORKSPACE/flows.json" \
+            > "$RUNNER_TEMP/node-red.log" 2>&1 &
 
-     - name: Start Node-RED 
-       run: |
-         --userDir "RUNNER_TEMP/node-red/node_modules/node-red/red.js" \
-         -- port 1880 \
-         "$GITHUB_WORKSPACE/flows.json" \
-         > "RUNNER_TEMP/node-red.log" 2>&1 &
+      - name: Check health endpoint
+        run: |
+          for attempt in {1..30}; do
+            if curl --fail --silent --show-error \
+              http://127.0.0.1:1880/health \
+              --output "$RUNNER_TEMP/health.json"
+            then
+              node -e '
+                const fs = require("fs");
+                const health = JSON.parse(
+                  fs.readFileSync(
+                    process.env.RUNNER_TEMP + "/health.json",
+                    "utf8"
+                  )
+                );
 
+                if (health.status !== "running") {
+                  throw new Error("Health endpoint did not report running");
+                }
 
-    - name: Check Health endpoints 
-      run: |
-        for attempt in {1..30}; do 
-          if curl --fail --silent --show-error \
-            http://127.0.0.1:1880/health \
-            --output "RUNNER_TEMP/health.json"
-          then
-            node -e '
-              const fs = require("fs")
-              const health = JSON.parse( 
-                fs.readFileSync(process.env.RUNNER_TEMP  +  "health.json", "utf8")
-              );
+                console.log("Health check passed");
+              '
+              exit 0
+            fi
 
-              if (health.status !== "running") {
-                throw new error("Health endpoint did not report running");
-              }
+            sleep 1
+          done
 
-              console.log("Health Check Passed");
-            
-            '
-            exit 0 
-          fi 
-
-        
-          sleep 1 
-        done 
-
-
-        echo "Node-Red did not become healthy. Startup.log:"
-        cat "RUNNER_TEMP/node-red.log"
-        exit 1     
-
-
+          echo "Node-RED did not become healthy. Startup log:"
+          cat "$RUNNER_TEMP/node-red.log"
+          exit 1
