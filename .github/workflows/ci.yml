@@ -86,6 +86,11 @@ jobs:
           NODE_RED_DIR: ${{ runner.temp }}/node-red-runtime
           NODE_RED_USER_DIR: ${{ runner.temp }}/node-red-userdir
 
+
+      - name: Check Node-RED endpoints
+        run: |
+          bash .github/scripts/check-endpoints.sh
+
       # Stop Node-RED even if a validation step fails
       - name: Stop Node-RED
         if: always()
