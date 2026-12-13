@@ -47,6 +47,8 @@ jobs:
       - name: Install Node-RED for CI
         run: |
           mkdir -p "$RUNNER_TEMP/node-red-runtime"
+          
+          NODE_RED_VERSION=$(cat .node-red-version)
 
           npm install \
             --prefix "$RUNNER_TEMP/node-red-runtime" \
@@ -54,7 +56,7 @@ jobs:
             --no-package-lock \
             --no-audit \
             --no-fund \
-            node-red@5.0.10
+            "node-red@$NODE_RED_VERSION"
 
       # Install S7 dependency using package.json
       - name: Install project dependencies
