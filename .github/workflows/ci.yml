@@ -70,7 +70,7 @@ jobs:
     # Start Node-RED using the installed runtime.
       - name: Start Node-RED
         run: |
-          bash .github/scripts/start-node-red.sh
+          bash .github/scripts/start-node-Red.sh
         env:
           NODE_RED_DIR: ${{ runner.temp }}/node-red-runtime
           NODE_RED_USER_DIR: ${{ runner.temp }}/node-red-userdir
@@ -79,7 +79,7 @@ jobs:
       # Validate flow loading, homepage and health endpoint.
       - name: Validate Node-RED
         run: |
-          bash .github/scripts/validate-node-red.sh
+          bash .github/scripts/validate-node-Red.sh
         env:
           NODE_RED_DIR: ${{ runner.temp }}/node-red-runtime
           NODE_RED_USER_DIR: ${{ runner.temp }}/node-red-userdir
