@@ -42,6 +42,14 @@
         "info": "# Station 3: MoveIn, MoveOut, Vision Inspection AI Parameters, User Decision (PLC DB45)\r\n# \r\n\r\nStation 3 – PLC DB45\r\n1. MoveIn: Reads the PLC station start trigger and identification data, prepares the operation start status, and sends it to Mendix.\r\n\r\n2. Vision / Process Data: Reads the vision inspection results, collects inspection parameters, prepares the Vision payload, and sends it to Mendix.\r\n\r\n3. Operator Decision (OK/NOK): Receives operator decisions from Mendix, validates the Boolean values, and sends the respective decisions to the PLC.\r\n\r\n4. MoveOut: Reads the PLC station completion trigger and identification data, prepares the operation completion status, and sends it to Mendix."
     },
     {
+        "id": "59f712732f71475f",
+        "type": "tab",
+        "label": "Flow 1",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
         "id": "eb215f26ea0f2ebd",
         "type": "subflow",
         "name": "Retry",
@@ -8185,5 +8193,61 @@
         "x": 1260,
         "y": 780,
         "wires": []
+    },
+    {
+        "id": "bd6b02e59f08184f",
+        "type": "inject",
+        "z": "59f712732f71475f",
+        "name": "",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 140,
+        "y": 80,
+        "wires": [
+            [
+                "0d256b70cf1f0257"
+            ]
+        ]
+    },
+    {
+        "id": "0d256b70cf1f0257",
+        "type": "debug",
+        "z": "59f712732f71475f",
+        "name": "debug 1",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 380,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "9f0bde83878a22c9",
+        "type": "subflow:eb215f26ea0f2ebd",
+        "z": "59f712732f71475f",
+        "name": "",
+        "x": 290,
+        "y": 200,
+        "wires": [
+            []
+        ]
     }
 ]

@@ -1,3 +1,5 @@
+#CI-NODE-RED
+
 name: CI-Node-Red
 
 on:
@@ -19,14 +21,95 @@ concurrency:
 
 jobs:
   validate:
-    name: Validate Node-RED flow files
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
+      # Checkout repository
       - name: Check out repository
         uses: actions/checkout@v4
 
+      # Set up Node.js
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
+
+      # Validate flow JSON
+      - name: Validate flows.json
+        run: |
+          node -e '
+            const fs = require("fs");
+            JSON.parse(fs.readFileSync("flows.json", "utf8"));
+            console.log("SUCCESS: flows.json is valid JSON");
+          '
+
+      # Install Node-RED directly for CI
+      - name: Install Node-RED for CI
+        run: |
+          mkdir -p "$RUNNER_TEMP/node-red-runtime"
+          
+          NODE_RED_VERSION=$(cat .node-red-version)
+
+          npm install \
+            --prefix "$RUNNER_TEMP/node-red-runtime" \
+            --no-save \
+            --no-package-lock \
+            --no-audit \
+            --no-fund \
+            "node-red@$NODE_RED_VERSION"
+
+      # Install S7 dependency using package.json
+      - name: Install project dependencies
+        run: |
+          mkdir -p "$RUNNER_TEMP/node-red-userdir"
+
+          cp package.json "$RUNNER_TEMP/node-red-userdir/"
+
+          npm install \
+            --prefix "$RUNNER_TEMP/node-red-userdir" \
+            --no-package-lock \
+            --no-audit \
+            --no-fund
+
+      # Start Node-RED
+      - name: Start Node-RED
+        run: |
+          bash .github/scripts/start-node-red.sh
+        env:
+          NODE_RED_DIR: ${{ runner.temp }}/node-red-runtime
+          NODE_RED_USER_DIR: ${{ runner.temp }}/node-red-userdir
+          FLOW_FILE: ${{ github.workspace }}/flows.json
+
+      # Validate Node-RED
+      - name: Validate Node-RED
+        run: |
+          bash .github/scripts/validate-node-red.sh
+        env:
+          NODE_RED_DIR: ${{ runner.temp }}/node-red-runtime
+          NODE_RED_USER_DIR: ${{ runner.temp }}/node-red-userdir
+
+
+      - name: Check Node-RED endpoints
+        run: |
+          bash .github/scripts/check-endpoints.sh
+
+      # Stop Node-RED even if a validation step fails
+      - name: Stop Node-RED
+        if: always()
+        shell: bash
+        run: |
+          PID_FILE="$RUNNER_TEMP/node-red.pid"
+
+          if [ -f "$PID_FILE" ]; then
+            NODE_RED_PID=$(cat "$PID_FILE")
+
+            if kill -0 "$NODE_RED_PID" 2>/dev/null; then
+              kill "$NODE_RED_PID" 2>/dev/null || true
+              echo "Node-RED stop signal sent."
+            fi
+
+            rm -f "$PID_FILE"
+          else
+            echo "No Node-RED PID file found."
+          fi
