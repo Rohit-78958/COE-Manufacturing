@@ -468,6 +468,30 @@
             {
                 "addr": "DB45,X1550.0",
                 "name": "DB45_process_data_ack"
+            },
+            {
+                "addr": "DB113,X1572.0",
+                "name": "DB113_Fail_Data_Trigger"
+            },
+            {
+                "addr": "DB113,S1574.50",
+                "name": "DB113_Fail_Container_Id"
+            },
+            {
+                "addr": "DB113,S1830.50",
+                "name": "DB113_Fail_Batch_Id"
+            },
+            {
+                "addr": "DB113,INT2086",
+                "name": "DB113_Fail_Bolt_Number"
+            },
+            {
+                "addr": "DB113,REAL2088",
+                "name": "DB113_Fail_Torque"
+            },
+            {
+                "addr": "DB113,REAL2092",
+                "name": "DB113_Fail_Angle"
             }
         ]
     },
@@ -476,7 +500,7 @@
         "type": "function",
         "z": "eb215f26ea0f2ebd",
         "name": "retry logic",
-        "func": "msg._retry = context.get(\"retry_count\") || 0;\n\nif (msg._retry > 3){ \n    node.warn(`[Retry] Failed after ${msg._retry} attempts.`);\n    return [null, msg]; // Output 2: Give up\n}\n\nmsg._retry = msg._retry + 1\ncontext.set(\"retry_count\", msg._retry)\nmsg.delay = msg._retry * 2000;          // 2s, 4s, 6s, 8s backoff\nmsg.payload = msg._origPayload;         // Restore original payload\n\nnode.log(`[Retry] Retrying ${msg.payload} for ${msg._retry} time`);\ndelete msg.error;\nreturn [msg, null];                     // Output 1: Loop back to Delay\n",
+        "func": "msg._retry = context.get(\"retry_count\") || 0;\n\nif (msg._retry > 3){ \n    node.warn(`[Retry] Failed after ${msg._retry} attempts.`);\n    context.set(\"retry_count\", 0)\n    return [null, msg]; // Output 2: Give up\n}\n\nmsg._retry = msg._retry + 1\ncontext.set(\"retry_count\", msg._retry)\nmsg.delay = msg._retry * 2000;          // 2s, 4s, 6s, 8s backoff\nmsg.payload = msg._origPayload;         // Restore original payload\n\nnode.log(`[Retry] Retrying ${msg.payload} for ${msg._retry} time`);\ndelete msg.error;\nreturn [msg, null];                     // Output 1: Loop back to Delay\n",
         "outputs": 2,
         "timeout": 0,
         "noerr": 0,
@@ -4892,7 +4916,7 @@
         "type": "function",
         "z": "f7293dee5394ce22",
         "name": "Prep MoveIn Status & ACK",
-        "func": "const mendix = global.get(\"MENDIX_ENDPOINTS\") || {};\nconst data = msg.station1Data || {};\n\n// Validate required PLC data\nif ([\n    data.DB113_ContainerID,\n    data.DB113_BatchID,\n    data.DB113_OperationID,\n    data.DB113_TaskSequence\n].some(value => value === undefined || value === null || value === \"\")) {\n    node.error(\"Missing Station 1 MoveIn PLC data\", msg);\n    return null;\n}\n\n// Validate Mendix endpoint\nif (!mendix.operation_status) {\n    node.error(\"Mendix Operation Status URL missing\", msg);\n    return null;\n}\n\n// Prepare Mendix operation status request\nconst statusMsg = {\n    url: mendix.operation_status,\n    payload: {\n        MFGOrder: data.DB113_BatchID,\n        ContainerName: data.DB113_ContainerID,\n        OperationId: data.DB113_OperationID,\n        Sequence: data.DB113_TaskSequence,\n        Started: true,\n        Completed: false\n    }\n};\n\n// Prepare Station Start ACK for PLC\nconst ackMsg = {\n    payload: true\n};\n\nnode.log(`[S1] Station 1 MoveIn payload prepared, Result: ${JSON.stringify(statusMsg.payload).slice(0, 100)}`);\n\nreturn [statusMsg, ackMsg];",
+        "func": "const mendix = global.get(\"MENDIX_ENDPOINTS\") || {};\nconst data = msg.station1Data || {};\n\n// Validate required PLC data\nif ([\n    data.DB113_ContainerID,\n    data.DB113_BatchID,\n    data.DB113_OperationID,\n    data.DB113_TaskSequence\n].some(value => value === undefined || value === null || value === \"\")) {\n    node.error(\"Missing Station 1 MoveIn PLC data\", msg);\n    return null;\n}\n\n// Validate Mendix endpoint\nif (!mendix.operation_status) {\n    node.error(\"Mendix Operation Status URL missing\", msg);\n    return null;\n}\n\n// Prepare Mendix operation status request\nconst statusMsg = {\n    url: mendix.operation_status,\n    payload: {\n        MFGOrder: data.DB113_BatchID,\n        ContainerName: data.DB113_ContainerID,\n        OperationId: data.DB113_OperationID,\n        Sequence: data.DB113_TaskSequence,\n        Started: true,\n        Completed: false\n    }\n};\n\n// Prepare Station Start ACK for PLC\nconst ackMsg = {\n    payload: true\n};\n\nnode.log(`[S1] Station 1 MoveIn payload prepared, Result: ${JSON.stringify(statusMsg.payload)}`);\n\nreturn [statusMsg, ackMsg];",
         "outputs": 1,
         "timeout": "",
         "noerr": 0,
@@ -4960,8 +4984,8 @@
         "checkall": "true",
         "repair": false,
         "outputs": 1,
-        "x": 1230,
-        "y": 720,
+        "x": 1250,
+        "y": 1040,
         "wires": [
             [
                 "ae783dcf7b959953"
@@ -4973,15 +4997,15 @@
         "type": "function",
         "z": "f7293dee5394ce22",
         "name": "Prep MoveOut Status & ACK",
-        "func": "const mendix = global.get(\"MENDIX_ENDPOINTS\") || {};\nconst data = msg.station1Data || {};\n\n// Validate required PLC data\nif ([\n    data.DB113_ContainerID,\n    data.DB113_BatchID,\n    data.DB113_OperationID,\n    data.DB113_TaskSequence\n].some(value => value === undefined || value === null || value === \"\")) {\n    node.error(\"Missing Station 1 MoveOut PLC data\", msg);\n    return null;\n}\n\n// Validate Mendix endpoint\nif (!mendix.operation_status) {\n    node.error(\"Mendix Operation Status URL missing\", msg);\n    return null;\n}\n\n// Prepare MoveOut status payload\nmsg.url = mendix.operation_status;\n\nmsg.payload = {\n    MFGOrder: data.DB113_BatchID,\n    ContainerName: data.DB113_ContainerID,\n    OperationId: data.DB113_OperationID,\n    Sequence: data.DB113_TaskSequence,\n    Started: false,\n    Completed: true\n};\n\nnode.log(`[S1] Station 1 MoveOut payload prepared, Result: ${JSON.stringify(msg.payload).slice(0, 100)}`);\n\nreturn msg;",
+        "func": "const mendix = global.get(\"MENDIX_ENDPOINTS\") || {};\nconst data = msg.station1Data || {};\n\n// Validate required PLC data\nif ([\n    data.DB113_ContainerID,\n    data.DB113_BatchID,\n    data.DB113_OperationID,\n    data.DB113_TaskSequence\n].some(value => value === undefined || value === null || value === \"\")) {\n    node.error(\"Missing Station 1 MoveOut PLC data\", msg);\n    return null;\n}\n\n// Validate Mendix endpoint\nif (!mendix.operation_status) {\n    node.error(\"Mendix Operation Status URL missing\", msg);\n    return null;\n}\n\n// Prepare MoveOut status payload\nmsg.url = mendix.operation_status;\n\nmsg.payload = {\n    MFGOrder: data.DB113_BatchID,\n    ContainerName: data.DB113_ContainerID,\n    OperationId: data.DB113_OperationID,\n    Sequence: data.DB113_TaskSequence,\n    Started: false,\n    Completed: true\n};\n\nnode.log(`[S1] Station 1 MoveOut payload prepared, Result: ${JSON.stringify(msg.payload)}`);\n\nreturn msg;",
         "outputs": 1,
         "timeout": "",
         "noerr": 0,
         "initialize": "",
         "finalize": "",
         "libs": [],
-        "x": 1460,
-        "y": 720,
+        "x": 1480,
+        "y": 1040,
         "wires": [
             [
                 "bd5ba4e035327a3d"
@@ -5018,8 +5042,8 @@
                 "valueValue": ""
             }
         ],
-        "x": 1910,
-        "y": 720,
+        "x": 1930,
+        "y": 1040,
         "wires": [
             [
                 "def236674c8dac42"
@@ -5054,7 +5078,7 @@
         "type": "function",
         "z": "f7293dee5394ce22",
         "name": "Prep Nutrunner Bolt Data & ACK",
-        "func": "const mendix = global.get(\"MENDIX_ENDPOINTS\") || {};\nconst data = msg.station1Data || {};\n\nif ([\n    data.DB113_ContainerID_Bolt,\n    data.DB113_BatchID_Bolt,\n    data.DB113_OperationID_Bolt,\n    data.DB113_TaskSequence_Bolt,\n    data.DB113_BoltNumber,\n    data.DB113_Torque,\n    data.DB113_Angle\n].some(value => value === undefined || value === null || value === \"\")) {\n    node.error(\"Missing Station 1 Bolt Data\", msg);\n    return null;\n}\n\nif (!mendix.bolt_data) {\n    node.error(\"Mendix Bolt Data URL missing\", msg);\n    return null;\n}\n\nmsg.url = mendix.bolt_data;\n\nmsg.payload = {\n    MFGOrder: data.DB113_BatchID_Bolt,\n    ContainerName: data.DB113_ContainerID_Bolt,\n    OperationId: data.DB113_OperationID_Bolt,\n    TaskName: \"DataCollection\",\n    Sequence: data.DB113_TaskSequence_Bolt,\n    Torque: data.DB113_Torque,\n    Angle: data.DB113_Angle\n};\n\nnode.log(`[S1] Station 1 Bolt ${data.DB113_BoltNumber} payload prepared, Result: ${JSON.stringify(msg.payload).slice(0, 100)}`);\n\nmsg.boltNumber = Number(data.DB113_BoltNumber);\nreturn msg;",
+        "func": "const mendix = global.get(\"MENDIX_ENDPOINTS\") || {};\nconst data = msg.station1Data || {};\n\nif ([\n    data.DB113_ContainerID_Bolt,\n    data.DB113_BatchID_Bolt,\n    data.DB113_OperationID_Bolt,\n    data.DB113_TaskSequence_Bolt,\n    data.DB113_BoltNumber,\n    data.DB113_Torque,\n    data.DB113_Angle\n].some(value => value === undefined || value === null || value === \"\")) {\n    node.error(\"Missing Station 1 Bolt Data\", msg);\n    return null;\n}\n\nif (!mendix.bolt_data) {\n    node.error(\"Mendix Bolt Data URL missing\", msg);\n    return null;\n}\n\nmsg.url = mendix.bolt_data;\n\nmsg.payload = {\n    // NC: false,\n    MFGOrder: data.DB113_BatchID_Bolt,\n    ContainerName: data.DB113_ContainerID_Bolt,\n    OperationId: data.DB113_OperationID_Bolt,\n    TaskName: \"DataCollection\",\n    Sequence: data.DB113_TaskSequence_Bolt,\n    // BoltNumber: Number(data.DB113_BoltNumber),\n    Torque: data.DB113_Torque,\n    Angle: data.DB113_Angle\n};\n\nnode.log(`[S1] Station 1 Bolt ${data.DB113_BoltNumber} payload prepared, Result: ${JSON.stringify(msg.payload)}`);\nmsg.boltNumber = Number(data.DB113_BoltNumber);\n\nreturn msg;",
         "outputs": 1,
         "timeout": "",
         "noerr": 0,
@@ -5117,8 +5141,8 @@
         "upload": false,
         "skipBodyParsing": false,
         "swaggerDoc": "",
-        "x": 410,
-        "y": 500,
+        "x": 430,
+        "y": 820,
         "wires": [
             [
                 "62aaf8509336b7b9"
@@ -5137,8 +5161,8 @@
         "initialize": "",
         "finalize": "",
         "libs": [],
-        "x": 840,
-        "y": 500,
+        "x": 860,
+        "y": 820,
         "wires": [
             [
                 "726d80469b41225c"
@@ -5155,8 +5179,8 @@
         "headers": {
             "content-type": "application/json"
         },
-        "x": 1320,
-        "y": 640,
+        "x": 1340,
+        "y": 960,
         "wires": []
     },
     {
@@ -5289,8 +5313,8 @@
         "from": "",
         "to": "",
         "reg": false,
-        "x": 750,
-        "y": 720,
+        "x": 770,
+        "y": 1040,
         "wires": [
             [
                 "28d49cf6fc234bd1"
@@ -5326,8 +5350,8 @@
         "checkall": "true",
         "repair": false,
         "outputs": 3,
-        "x": 2150,
-        "y": 720,
+        "x": 2170,
+        "y": 1040,
         "wires": [
             [
                 "c2deb19c905d193e"
@@ -5359,8 +5383,8 @@
         "from": "",
         "to": "",
         "reg": false,
-        "x": 2400,
-        "y": 700,
+        "x": 2420,
+        "y": 1020,
         "wires": [
             [
                 "363a7802c5f1cc98"
@@ -5497,8 +5521,8 @@
         "z": "f7293dee5394ce22",
         "name": "part_scan",
         "info": "Receives the part scan acknowledgement from Mendix, prepares the PLC write command, updates the Part Scan ACK signal, and returns an HTTP response confirming the request.\n\nMendix → Node-RED → PLC",
-        "x": 200,
-        "y": 500,
+        "x": 220,
+        "y": 820,
         "wires": []
     },
     {
@@ -5507,8 +5531,8 @@
         "z": "f7293dee5394ce22",
         "name": "move_out",
         "info": "Monitors the Station Complete Trigger from the PLC, extracts station data, and detects the rising edge. Prepares the MoveOut completion status, sends the operation completion information to Mendix, and sets the PLC acknowledgement after successful processing.\n\nPLC → Node-RED → Mendix",
-        "x": 200,
-        "y": 720,
+        "x": 220,
+        "y": 1040,
         "wires": []
     },
     {
@@ -5517,8 +5541,8 @@
         "z": "f7293dee5394ce22",
         "name": "CatchError",
         "info": "Captures runtime errors from Station 3 nodes and sends error details to the Debug node for monitoring and troubleshooting.",
-        "x": 200,
-        "y": 840,
+        "x": 220,
+        "y": 1160,
         "wires": []
     },
     {
@@ -5528,8 +5552,8 @@
         "name": "",
         "scope": null,
         "uncaught": false,
-        "x": 360,
-        "y": 840,
+        "x": 380,
+        "y": 1160,
         "wires": [
             [
                 "bc2e71caaeaca970"
@@ -5549,8 +5573,8 @@
         "targetType": "full",
         "statusVal": "",
         "statusType": "auto",
-        "x": 570,
-        "y": 840,
+        "x": 590,
+        "y": 1160,
         "wires": []
     },
     {
@@ -5628,8 +5652,8 @@
         "septopics": false,
         "property": "payload",
         "topi": "topic",
-        "x": 990,
-        "y": 720,
+        "x": 1010,
+        "y": 1040,
         "wires": [
             [
                 "de5c3726c7bd910e"
@@ -5653,8 +5677,8 @@
         "drop": true,
         "allowrate": false,
         "outputs": 1,
-        "x": 620,
-        "y": 500,
+        "x": 640,
+        "y": 820,
         "wires": [
             [
                 "2b6b9e9395b0d407"
@@ -5670,8 +5694,8 @@
         "headers": {
             "content-type": "application/json"
         },
-        "x": 1300,
-        "y": 580,
+        "x": 1320,
+        "y": 900,
         "wires": []
     },
     {
@@ -5683,8 +5707,8 @@
             "2174a53ba01d2087"
         ],
         "uncaught": false,
-        "x": 910,
-        "y": 640,
+        "x": 930,
+        "y": 960,
         "wires": [
             [
                 "9b288d3c631e56bc"
@@ -5700,8 +5724,8 @@
             "2174a53ba01d2087"
         ],
         "uncaught": false,
-        "x": 850,
-        "y": 580,
+        "x": 870,
+        "y": 900,
         "wires": [
             [
                 "34b7a40813a7ea8f"
@@ -5727,8 +5751,8 @@
         "from": "",
         "to": "",
         "reg": false,
-        "x": 1100,
-        "y": 640,
+        "x": 1120,
+        "y": 960,
         "wires": [
             [
                 "108e017f7b0f30ca"
@@ -5754,8 +5778,8 @@
         "from": "",
         "to": "",
         "reg": false,
-        "x": 1080,
-        "y": 580,
+        "x": 1100,
+        "y": 900,
         "wires": [
             [
                 "c5bf336f1a9a1915"
@@ -5783,8 +5807,8 @@
         "checkall": "false",
         "repair": false,
         "outputs": 3,
-        "x": 1050,
-        "y": 500,
+        "x": 1070,
+        "y": 820,
         "wires": [
             [
                 "2174a53ba01d2087"
@@ -5916,8 +5940,8 @@
         "type": "subflow:eb215f26ea0f2ebd",
         "z": "f7293dee5394ce22",
         "name": "",
-        "x": 1990,
-        "y": 820,
+        "x": 2010,
+        "y": 1140,
         "wires": [
             [
                 "9981bf1dc634184b"
@@ -5933,8 +5957,8 @@
             "9981bf1dc634184b"
         ],
         "uncaught": false,
-        "x": 1810,
-        "y": 820,
+        "x": 1830,
+        "y": 1140,
         "wires": [
             [
                 "f6b42c0fcce8c856"
@@ -5960,8 +5984,8 @@
         "from": "",
         "to": "",
         "reg": false,
-        "x": 1700,
-        "y": 720,
+        "x": 1720,
+        "y": 1040,
         "wires": [
             [
                 "9981bf1dc634184b"
@@ -5994,8 +6018,8 @@
         "variable": "DB113_StationCompleteTrigger",
         "diff": true,
         "name": "DB113.DBX0.1 (StationCompleteTrigger)",
-        "x": 460,
-        "y": 720,
+        "x": 480,
+        "y": 1040,
         "wires": [
             [
                 "ea889e6406b64f8e"
@@ -6037,8 +6061,8 @@
         "endpoint": "cfg_s7_plc",
         "variable": "DB113_StationCompleteACK",
         "name": "DB113.DBX772.1 = ACK",
-        "x": 2650,
-        "y": 700,
+        "x": 2670,
+        "y": 1020,
         "wires": []
     },
     {
@@ -6059,9 +6083,127 @@
         "endpoint": "cfg_s7_plc",
         "variable": "DB113_PartScanACK",
         "name": "DB113.DBX772.2 = ACK",
-        "x": 1270,
-        "y": 480,
+        "x": 1290,
+        "y": 800,
         "wires": []
+    },
+    {
+        "id": "eb62a2ba777ee73d",
+        "type": "s7 in",
+        "z": "f7293dee5394ce22",
+        "d": true,
+        "endpoint": "cfg_s7_plc",
+        "mode": "all",
+        "variable": "",
+        "diff": true,
+        "name": "DB113.DBX1572.0(FailDataTrigger)",
+        "x": 440,
+        "y": 560,
+        "wires": [
+            [
+                "435afeb97652151d"
+            ]
+        ]
+    },
+    {
+        "id": "435afeb97652151d",
+        "type": "change",
+        "z": "f7293dee5394ce22",
+        "d": true,
+        "name": "Extract PLC Data",
+        "rules": [
+            {
+                "t": "set",
+                "p": "station1Data",
+                "pt": "msg",
+                "to": "payload",
+                "tot": "msg"
+            },
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "payload.DB113_Fail_Data_Trigger",
+                "tot": "jsonata"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 710,
+        "y": 560,
+        "wires": [
+            [
+                "4319678654fdeeb8"
+            ]
+        ]
+    },
+    {
+        "id": "4319678654fdeeb8",
+        "type": "rbe",
+        "z": "f7293dee5394ce22",
+        "d": true,
+        "name": "only when trigger changes",
+        "func": "rbe",
+        "gap": "",
+        "start": "",
+        "inout": "out",
+        "septopics": false,
+        "property": "payload",
+        "topi": "topic",
+        "x": 950,
+        "y": 560,
+        "wires": [
+            [
+                "4e8ed6bce55d22da"
+            ]
+        ]
+    },
+    {
+        "id": "4e8ed6bce55d22da",
+        "type": "switch",
+        "z": "f7293dee5394ce22",
+        "d": true,
+        "name": "Rising Edge (True)",
+        "property": "payload",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "true"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 1,
+        "x": 1170,
+        "y": 560,
+        "wires": [
+            [
+                "73dbe53f7e430b04"
+            ]
+        ]
+    },
+    {
+        "id": "73dbe53f7e430b04",
+        "type": "function",
+        "z": "f7293dee5394ce22",
+        "d": true,
+        "name": "Prep Nutrunner Bolt Data & ACK",
+        "func": "const mendix = global.get(\"MENDIX_ENDPOINTS\") || {};\nconst data = msg.station1Data || {};\n\nif ([\n    data.DB113_Fail_Container_Id,\n    data.DB113_Fail_Batch_Id,\n    data.DB113_Fail_Bolt_Number,\n    data.DB113_Fail_Torque,\n    data.DB113_Fail_Angle\n].some(value => value === undefined || value === null || value === \"\")) {\n    node.error(\"Missing Station 1 NC Bolt or Fail Data\", msg);\n    return null;\n}\n\nif (!mendix.bolt_data) {\n    node.error(\"Mendix Bolt Data URL missing\", msg);\n    return null;\n}\n\nmsg.url = mendix.bolt_data;\n\nmsg.payload = {\n    // Normal Bolt Data\n    NC: true,\n    MFGOrder: data.DB113_Fail_Batch_Id,\n    ContainerName: data.DB113_Fail_Container_Id,\n    OperationId:0,\n    TaskName: \"DataCollection\",\n    Sequence:0,\n    BoltNumber: Number(data.DB113_Fail_Bolt_Number),\n    Torque: data.DB113_Fail_Torque,\n    Angle: data.DB113_Fail_Angle,\n};\n\nnode.log(`[S1] Station 1 NC Bolt and Fail Data payload prepared, Result: ${JSON.stringify(msg.payload)}`);\n\nmsg.boltNumber = Number(data.DB113_Fail_Bolt_Number);\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1410,
+        "y": 560,
+        "wires": [
+            []
+        ],
+        "info": "Extracts the bolt measurement data from the PLC and prepares the required payload for Mendix. Sends the bolt process data to the configured Mendix endpoint and prepares the PLC acknowledgement after successful data transmission."
     },
     {
         "id": "ca19f709e70843e2",
@@ -6091,7 +6233,7 @@
         "type": "function",
         "z": "035bde0053962de1",
         "name": "Prep MoveIn Status & ACK",
-        "func": "// Get Mendix endpoint configuration\nconst mendix = global.get(\"MENDIX_ENDPOINTS\") || {};\n\n// Get PLC data extracted from the previous Change node\nconst data = msg.station2Data || {};\n\n// Validate all required PLC values\nif ([\n    data.DB3_W1_CONTAINER_ID,\n    data.DB3_W1_BATCH_ID,\n    data.DB3_W1_OPERATION_ID,\n    data.DB3_W1_TASK_SEQ\n].some(v => v === undefined || v === null || v === \"\")) {\n\n    node.error(\"Missing PLC data\", msg);\n    return null;\n}\n\n// Check whether Mendix Operation Status URL is configured\nif (!mendix.operation_status) {\n    node.error(\"Mendix Operation Status URL missing\", msg);\n    return null;\n}\n\n// Set Mendix API URL and HTTP method\nmsg.url = mendix.operation_status;\n\n// Prepare MoveIn status payload using dynamic PLC values\nmsg.payload = {\n    MFGOrder: data.DB3_W1_BATCH_ID,\n    ContainerName: data.DB3_W1_CONTAINER_ID,\n    OperationId: data.DB3_W1_OPERATION_ID,\n    Sequence: data.DB3_W1_TASK_SEQ,\n    Started: true,\n    Completed: false\n};\n\n// Log the MoveIn request\nnode.log(`[S2] Station 2 MoveIn payload prepared, Result: ${JSON.stringify(msg.payload).slice(0, 100)}`);\n\n// Send the prepared request to the HTTP Request node\nreturn msg;",
+        "func": "// Get Mendix endpoint configuration\nconst mendix = global.get(\"MENDIX_ENDPOINTS\") || {};\n\n// Get PLC data extracted from the previous Change node\nconst data = msg.station2Data || {};\n\n// Validate all required PLC values\nif ([\n    data.DB3_W1_CONTAINER_ID,\n    data.DB3_W1_BATCH_ID,\n    data.DB3_W1_OPERATION_ID,\n    data.DB3_W1_TASK_SEQ\n].some(v => v === undefined || v === null || v === \"\")) {\n\n    node.error(\"Missing PLC data\", msg);\n    return null;\n}\n\n// Check whether Mendix Operation Status URL is configured\nif (!mendix.operation_status) {\n    node.error(\"Mendix Operation Status URL missing\", msg);\n    return null;\n}\n\n// Set Mendix API URL and HTTP method\nmsg.url = mendix.operation_status;\n\n// Prepare MoveIn status payload using dynamic PLC values\nmsg.payload = {\n    MFGOrder: data.DB3_W1_BATCH_ID,\n    ContainerName: data.DB3_W1_CONTAINER_ID,\n    OperationId: data.DB3_W1_OPERATION_ID,\n    Sequence: data.DB3_W1_TASK_SEQ,\n    Started: true,\n    Completed: false\n};\n\n// Log the MoveIn request\nnode.log(`[S2] Station 2 MoveIn payload prepared, Result: ${JSON.stringify(msg.payload)}`);\n\n// Send the prepared request to the HTTP Request node\nreturn msg;",
         "outputs": 1,
         "timeout": "",
         "noerr": 0,
@@ -6172,7 +6314,7 @@
         "type": "function",
         "z": "035bde0053962de1",
         "name": "Prep Press Data & ACK",
-        "func": "// Get Mendix endpoint configuration\nconst mendix = global.get(\"MENDIX_ENDPOINTS\") || {};\n\n// Get PLC data extracted from the Change node\nconst data = msg.station2Data || {};\n\n// Validate all required PLC values\nif ([\n    data.DB3_W2_CONTAINER_ID,\n    data.DB3_W2_BATCH_ID,\n    data.DB3_W2_OPERATION_ID,\n    data.DB3_W2_TASK_SEQ,\n    data.DB3_W2_FORCE,\n    data.DB3_W2_DISTANCE\n].some(value => value === undefined || value === null || value === \"\")) {\n    node.error(\"Missing Press Data PLC values\", msg);\n    return null;\n}\n\n// Check Mendix Press Data endpoint\nif (!mendix.press_data) {\n    node.error(\"Mendix Press Data URL missing\", msg);\n    return null;\n}\n\n// Set Mendix API URL and HTTP method\nmsg.url = mendix.press_data;\n\n\n// Prepare Press Data payload using dynamic PLC values\nmsg.payload = {\n    MFGOrder: data.DB3_W2_BATCH_ID,\n    ContainerName: data.DB3_W2_CONTAINER_ID,\n    OperationId: data.DB3_W2_OPERATION_ID,\n    TaskName: \"DataCollection\",\n    Sequence: data.DB3_W2_TASK_SEQ,\n    Force: data.DB3_W2_FORCE,\n    Distance: data.DB3_W2_DISTANCE\n};\n\n// Log Press Data request\nnode.log(`[S2] Station 2 Press Data payload prepared, Result: ${JSON.stringify(msg.payload).slice(0, 100)}`);\n\n// Send request to HTTP Request node\nreturn msg;",
+        "func": "// Get Mendix endpoint configuration\nconst mendix = global.get(\"MENDIX_ENDPOINTS\") || {};\n\n// Get PLC data extracted from the Change node\nconst data = msg.station2Data || {};\n\n// Validate all required PLC values\nif ([\n    data.DB3_W2_CONTAINER_ID,\n    data.DB3_W2_BATCH_ID,\n    data.DB3_W2_OPERATION_ID,\n    data.DB3_W2_TASK_SEQ,\n    data.DB3_W2_FORCE,\n    data.DB3_W2_DISTANCE\n].some(value => value === undefined || value === null || value === \"\")) {\n    node.error(\"Missing Press Data PLC values\", msg);\n    return null;\n}\n\n// Check Mendix Press Data endpoint\nif (!mendix.press_data) {\n    node.error(\"Mendix Press Data URL missing\", msg);\n    return null;\n}\n\n// Set Mendix API URL and HTTP method\nmsg.url = mendix.press_data;\n\n\n// Prepare Press Data payload using dynamic PLC values\nmsg.payload = {\n    MFGOrder: data.DB3_W2_BATCH_ID,\n    ContainerName: data.DB3_W2_CONTAINER_ID,\n    OperationId: data.DB3_W2_OPERATION_ID,\n    TaskName: \"DataCollection\",\n    Sequence: data.DB3_W2_TASK_SEQ,\n    Torque: data.DB3_W2_FORCE,\n    Angle: data.DB3_W2_DISTANCE\n};\n\n// Log Press Data request\nnode.log(`[S2] Station 2 Press Data payload prepared, Result: ${JSON.stringify(msg.payload)}`);\n\n// Send request to HTTP Request node\nreturn msg;",
         "outputs": 1,
         "timeout": "",
         "noerr": 0,
@@ -6183,7 +6325,8 @@
         "y": 560,
         "wires": [
             [
-                "ec7d5740b12e5de3"
+                "ec7d5740b12e5de3",
+                "f6905a68b54b60e4"
             ]
         ],
         "info": "Receives preserved PLC identification and bearing press measurement data, retrieves the Mendix Press Data endpoint, validates the endpoint and required PLC values, prepares the press data payload containing force, distance, batch ID, container ID, operation ID, and task sequence, and forwards the request to Mendix through an HTTP POST."
@@ -6253,7 +6396,7 @@
         "type": "function",
         "z": "035bde0053962de1",
         "name": "Prep MoveOut Status",
-        "func": "// Get Mendix endpoint configuration\nconst mendix = global.get(\"MENDIX_ENDPOINTS\") || {};\n\n// Get PLC data extracted from the Change node\nconst data = msg.station2Data || {};\n\n// Validate required PLC values\nif ([\n    data.DB3_W1_CONTAINER_ID,\n    data.DB3_W1_BATCH_ID,\n    data.DB3_W1_OPERATION_ID,\n    data.DB3_W1_TASK_SEQ\n].some(value => value === undefined || value === null || value === \"\")) {\n    node.error(\"Missing MoveOut PLC data\", msg);\n    return null;\n}\n\n// Check Mendix Operation Status endpoint\nif (!mendix.operation_status) {\n    node.error(\"Mendix Operation Status URL missing\", msg);\n    return null;\n}\n\n// Set Mendix API URL and HTTP method\nmsg.url = mendix.operation_status;\n\n// Prepare MoveOut payload using dynamic PLC values\nmsg.payload = {\n    MFGOrder: data.DB3_W1_BATCH_ID,\n    ContainerName: data.DB3_W1_CONTAINER_ID,\n    OperationId: data.DB3_W1_OPERATION_ID,\n    Sequence: data.DB3_W1_TASK_SEQ,\n    Started: false,\n    Completed: true\n};\n\n// Log MoveOut request\nnode.log(`[S2] Station 2 MoveOut payload prepared, Result: ${JSON.stringify(msg.payload).slice(0, 100)}`);\n\n// Send request to HTTP Request node\nreturn msg;",
+        "func": "// Get Mendix endpoint configuration\nconst mendix = global.get(\"MENDIX_ENDPOINTS\") || {};\n\n// Get PLC data extracted from the Change node\nconst data = msg.station2Data || {};\n\n// Validate required PLC values\nif ([\n    data.DB3_W1_CONTAINER_ID,\n    data.DB3_W1_BATCH_ID,\n    data.DB3_W1_OPERATION_ID,\n    data.DB3_W1_TASK_SEQ\n].some(value => value === undefined || value === null || value === \"\")) {\n    node.error(\"Missing MoveOut PLC data\", msg);\n    return null;\n}\n\n// Check Mendix Operation Status endpoint\nif (!mendix.operation_status) {\n    node.error(\"Mendix Operation Status URL missing\", msg);\n    return null;\n}\n\n// Set Mendix API URL and HTTP method\nmsg.url = mendix.operation_status;\n\n// Prepare MoveOut payload using dynamic PLC values\nmsg.payload = {\n    MFGOrder: data.DB3_W1_BATCH_ID,\n    ContainerName: data.DB3_W1_CONTAINER_ID,\n    OperationId: data.DB3_W1_OPERATION_ID,\n    Sequence: data.DB3_W1_TASK_SEQ,\n    Started: false,\n    Completed: true\n};\n\n// Log MoveOut request\nnode.log(`[S2] Station 2 MoveOut payload prepared, Result: ${JSON.stringify(msg.payload)}`);\n\n// Send request to HTTP Request node\nreturn msg;",
         "outputs": 1,
         "timeout": "",
         "noerr": 0,
@@ -7006,6 +7149,23 @@
         "wires": []
     },
     {
+        "id": "f6905a68b54b60e4",
+        "type": "debug",
+        "z": "035bde0053962de1",
+        "name": "debug 1",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1760,
+        "y": 420,
+        "wires": []
+    },
+    {
         "id": "s3_movein_sw",
         "type": "switch",
         "z": "tab_station3",
@@ -7033,7 +7193,7 @@
         "type": "function",
         "z": "tab_station3",
         "name": "Build MoveIn Payload",
-        "func": "const data = msg.station3Data || {};\nconst endpoints = global.get(\"MENDIX_ENDPOINTS\");\n\n// Get Mendix URL\nif (!endpoints || !endpoints.operation_status) {\n    node.error(\"Mendix URL missing\", msg);\n    return null;\n}\n\nconst url = endpoints.operation_status;\n\n// Validate required PLC data\nconst required = [\n    \"DB45_container_id\",\n    \"DB45_batch_id\",\n    \"DB45_operation_id\",\n    \"DB45_task_sequence\"\n];\n\nif (required.some(key => data[key] === undefined || data[key] === \"\" || data[key] === null)) {\n    node.error(\"Missing MoveIn PLC data\", msg);\n    return null;\n}\n\n// Prepare Mendix request\nmsg.url = url;\n\nmsg.payload = {\n    MFGOrder: data.DB45_batch_id,\n    ContainerName: data.DB45_container_id,\n    OperationId: data.DB45_operation_id,\n    Sequence: Number(data.DB45_task_sequence),\n    Started: true,\n    Completed: false\n};\n\nnode.log(`[S3] Station 3 MoveIn payload prepared, Result: ${JSON.stringify(msg.payload).slice(0, 100)}`);\n\nreturn msg;",
+        "func": "const data = msg.station3Data || {};\nconst endpoints = global.get(\"MENDIX_ENDPOINTS\");\n\n// Get Mendix URL\nif (!endpoints || !endpoints.operation_status) {\n    node.error(\"Mendix URL missing\", msg);\n    return null;\n}\n\nconst url = endpoints.operation_status;\n\n// Validate required PLC data\nconst required = [\n    \"DB45_container_id\",\n    \"DB45_batch_id\",\n    \"DB45_operation_id\",\n    \"DB45_task_sequence\"\n];\n\nif (required.some(key => data[key] === undefined || data[key] === \"\" || data[key] === null)) {\n    node.error(\"Missing MoveIn PLC data\", msg);\n    return null;\n}\n\n// Prepare Mendix request\nmsg.url = url;\n\nmsg.payload = {\n    MFGOrder: data.DB45_batch_id,\n    ContainerName: data.DB45_container_id,\n    OperationId: data.DB45_operation_id,\n    Sequence: Number(data.DB45_task_sequence),\n    Started: true,\n    Completed: false\n};\n\nnode.log(`[S3] Station 3 MoveIn payload prepared, Result: ${JSON.stringify(msg.payload)}`);\n\nreturn msg;",
         "outputs": 1,
         "timeout": "",
         "noerr": 0,
@@ -7114,7 +7274,7 @@
         "type": "function",
         "z": "tab_station3",
         "name": "Prep MoveOut Status & ACK",
-        "func": "const data = msg.station3Data || {};\nconst endpoints = global.get(\"MENDIX_ENDPOINTS\");\n\n// Get Mendix URL\nif (!endpoints || !endpoints.operation_status) {\n    node.error(\"Mendix URL missing\", msg);\n    return null;\n}\n\nconst url = endpoints.operation_status;\n\n// Validate required PLC data\nconst required = [\n    \"DB45_container_id\",\n    \"DB45_batch_id\",\n    \"DB45_operation_id\",\n    \"DB45_task_sequence\"\n];\n\nif (required.some(key => data[key] === undefined || data[key] === \"\" || data[key] === null)) {\n    node.error(\"Missing MoveOut PLC data\", msg);\n    return null;\n}\n\n// Prepare Mendix request\nmsg.url = url;\n\nmsg.payload = {\n    MFGOrder: data.DB45_batch_id,\n    ContainerName: data.DB45_container_id,\n    OperationId: data.DB45_operation_id,\n    Sequence: Number(data.DB45_task_sequence),\n    Started: false,\n    Completed: true\n};\n\nnode.log(`[S3] Station 3 MoveOut payload prepared, Result: ${JSON.stringify(msg.payload).slice(0, 100)}`);\n\nreturn msg;",
+        "func": "const data = msg.station3Data || {};\nconst endpoints = global.get(\"MENDIX_ENDPOINTS\");\n\n// Get Mendix URL\nif (!endpoints || !endpoints.operation_status) {\n    node.error(\"Mendix URL missing\", msg);\n    return null;\n}\n\nconst url = endpoints.operation_status;\n\n// Validate required PLC data\nconst required = [\n    \"DB45_container_id\",\n    \"DB45_batch_id\",\n    \"DB45_operation_id\",\n    \"DB45_task_sequence\"\n];\n\nif (required.some(key => data[key] === undefined || data[key] === \"\" || data[key] === null)) {\n    node.error(\"Missing MoveOut PLC data\", msg);\n    return null;\n}\n\n// Prepare Mendix request\nmsg.url = url;\n\nmsg.payload = {\n    MFGOrder: data.DB45_batch_id,\n    ContainerName: data.DB45_container_id,\n    OperationId: data.DB45_operation_id,\n    Sequence: Number(data.DB45_task_sequence),\n    Started: false,\n    Completed: true\n};\n\nnode.log(`[S3] Station 3 MoveOut payload prepared, Result: ${JSON.stringify(msg.payload)}`);\n\nreturn msg;",
         "outputs": 1,
         "timeout": "",
         "noerr": 0,
@@ -7195,7 +7355,7 @@
         "type": "function",
         "z": "tab_station3",
         "name": "Prep Vision Parameters & ACK",
-        "func": "const data = msg.station3Data || {};\nconst endpoints = global.get(\"MENDIX_ENDPOINTS\") || {};\n\n// Validate Mendix Vision URL\nif (!endpoints.vision_data) {\n    node.error(\"Mendix Vision URL missing\", msg);\n    return null;\n}\n\n// Validate required identification fields\nconst required = [\n    \"DB45_container_id\",\n    \"DB45_batch_id\",\n    \"DB45_operation_id\",\n    \"DB45_task_sequence\"\n];\n\nif (required.some(key =>\n    data[key] === undefined ||\n    data[key] === null ||\n    data[key] === \"\"\n)) {\n    node.error(\"Missing Vision identification data\", msg);\n    return null;\n}\n\n// Validate Boolean inspection fields\nconst booleanFields = [\n    \"DB45_OverAllOK\",\n    \"DB45_Bolt1OK\",\n    \"DB45_Bolt2OK\",\n    \"DB45_Bolt3OK\",\n    \"DB45_Bolt4OK\",\n    \"DB45_Bolt5OK\",\n    \"DB45_PartColourOK\",\n    \"DB45_BearingPresOK\",\n    \"DB45_BearingSizeOK\"\n];\n\nfor (const key of booleanFields) {\n    if (typeof data[key] !== \"boolean\") {\n        node.error(key + \" must be a Boolean (true or false)\", msg);\n        return null;\n    }\n}\n\n// Prepare Mendix Vision request\nmsg.url = endpoints.vision_data;\n\nmsg.payload = {\n    ContainerName: data.DB45_container_id,\n    OperationId: data.DB45_operation_id,\n    Sequence: Number(data.DB45_task_sequence),\n\n    OverAll: data.DB45_OverAllOK,\n\n    Bolt1: data.DB45_Bolt1OK,\n    Bolt2: data.DB45_Bolt2OK,\n    Bolt3: data.DB45_Bolt3OK,\n    Bolt4: data.DB45_Bolt4OK,\n    Bolt5: data.DB45_Bolt5OK,\n\n    PartColour: data.DB45_PartColourOK,\n    Bearing: data.DB45_BearingPresOK,\n    BearingSize: data.DB45_BearingSizeOK\n};\n\nnode.log(`[S3] Station 3 Vision data prepared: ${JSON.stringify(msg.payload)}`);\n\nreturn msg;",
+        "func": "const data = msg.station3Data || {};\nconst endpoints = global.get(\"MENDIX_ENDPOINTS\") || {};\n\n// Validate Mendix Vision URL\nif (!endpoints.vision_data) {\n    node.error(\"Mendix Vision URL missing\", msg);\n    return null;\n}\n\n// Validate required identification fields\nconst required = [\n    \"DB45_container_id\",\n    \"DB45_batch_id\",\n    \"DB45_operation_id\",\n    \"DB45_proc_task_sequence\"\n];\n\nif (required.some(key =>\n    data[key] === undefined ||\n    data[key] === null ||\n    data[key] === \"\"\n)) {\n    node.error(\"Missing Vision identification data\", msg);\n    return null;\n}\n\n// Validate Boolean inspection fields\nconst booleanFields = [\n    \"DB45_OverAllOK\",\n    \"DB45_Bolt1OK\",\n    \"DB45_Bolt2OK\",\n    \"DB45_Bolt3OK\",\n    \"DB45_Bolt4OK\",\n    \"DB45_Bolt5OK\",\n    \"DB45_PartColourOK\",\n    \"DB45_BearingPresOK\",\n    \"DB45_BearingSizeOK\"\n];\n\nfor (const key of booleanFields) {\n    if (typeof data[key] !== \"boolean\") {\n        node.error(key + \" must be a Boolean (true or false)\", msg);\n        return null;\n    }\n}\n\n// Prepare Mendix Vision request\nmsg.url = endpoints.vision_data;\n\nmsg.payload = {\n    ContainerName: data.DB45_container_id,\n    OperationId: data.DB45_operation_id,\n    Sequence: Number(data.DB45_proc_task_sequence),\n\n    OverAll: data.DB45_OverAllOK,\n\n    Bolt1: data.DB45_Bolt1OK,\n    Bolt2: data.DB45_Bolt2OK,\n    Bolt3: data.DB45_Bolt3OK,\n    Bolt4: data.DB45_Bolt4OK,\n    Bolt5: data.DB45_Bolt5OK,\n\n    PartColour: data.DB45_PartColourOK,\n    Bearing: data.DB45_BearingPresOK,\n    BearingSize: data.DB45_BearingSizeOK\n};\n\nnode.log(`[S3] Station 3 Vision data prepared: ${JSON.stringify(msg.payload)}`);\n\nreturn msg;",
         "outputs": 1,
         "timeout": "",
         "noerr": 0,
@@ -7206,7 +7366,8 @@
         "y": 480,
         "wires": [
             [
-                "36d9525a7bceb3cb"
+                "36d9525a7bceb3cb",
+                "fcd23d9efe5b7565"
             ]
         ],
         "info": "Receives preserved PLC identification and vision inspection data, retrieves the Mendix vision endpoint, validates the endpoint and required identification fields, maps the inspection results into the Vision JSON payload, and forwards the prepared data to Mendix through an HTTP POST."
@@ -8184,6 +8345,23 @@
         "name": "DB45.DBX772.3 (User NOK)",
         "x": 1260,
         "y": 780,
+        "wires": []
+    },
+    {
+        "id": "fcd23d9efe5b7565",
+        "type": "debug",
+        "z": "tab_station3",
+        "name": "debug 2",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1740,
+        "y": 380,
         "wires": []
     }
 ]
