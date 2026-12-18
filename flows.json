@@ -75,6 +75,140 @@
         "color": "#DDAA99"
     },
     {
+        "id": "aa577a84765212f2",
+        "type": "subflow",
+        "name": "POST Endpoint with Retry",
+        "info": "",
+        "category": "",
+        "in": [
+            {
+                "x": 60,
+                "y": 260,
+                "wires": [
+                    {
+                        "id": "e455de8a8608df80"
+                    }
+                ]
+            }
+        ],
+        "out": [
+            {
+                "x": 1100,
+                "y": 160,
+                "wires": [
+                    {
+                        "id": "0339058af3c1a7e4",
+                        "port": 1
+                    }
+                ]
+            },
+            {
+                "x": 1320,
+                "y": 200,
+                "wires": [
+                    {
+                        "id": "ace7bb6e677efa0b",
+                        "port": 0
+                    }
+                ]
+            },
+            {
+                "x": 1150,
+                "y": 360,
+                "wires": [
+                    {
+                        "id": "0339058af3c1a7e4",
+                        "port": "4"
+                    },
+                    {
+                        "id": "069952f66130dba5",
+                        "port": 1
+                    },
+                    {
+                        "id": "b96a9a06d0191284",
+                        "port": 1
+                    }
+                ]
+            },
+            {
+                "x": 1310,
+                "y": 280,
+                "wires": [
+                    {
+                        "id": "0675b585a304e69f",
+                        "port": 0
+                    }
+                ]
+            }
+        ],
+        "env": [
+            {
+                "name": "URL",
+                "type": "str",
+                "value": "",
+                "ui": {
+                    "icon": "font-awesome/fa-link",
+                    "type": "input",
+                    "opts": {
+                        "types": [
+                            "str",
+                            "num",
+                            "bool",
+                            "json",
+                            "env",
+                            "cred"
+                        ]
+                    }
+                }
+            },
+            {
+                "name": "Timeout",
+                "type": "str",
+                "value": "5000",
+                "ui": {
+                    "icon": "font-awesome/fa-times-circle-o",
+                    "type": "select",
+                    "opts": {
+                        "opts": [
+                            {
+                                "l": {
+                                    "en-US": "2 seconds"
+                                },
+                                "v": "2000"
+                            },
+                            {
+                                "l": {
+                                    "en-US": "5 seconds"
+                                },
+                                "v": "5000"
+                            },
+                            {
+                                "l": {
+                                    "en-US": "7 seconds"
+                                },
+                                "v": "7000"
+                            },
+                            {
+                                "l": {
+                                    "en-US": "10 seconds"
+                                },
+                                "v": "10000"
+                            }
+                        ]
+                    }
+                }
+            }
+        ],
+        "meta": {},
+        "color": "#DDAA99",
+        "outputLabels": [
+            "200-399",
+            "400-499",
+            "others and retry failures",
+            "error status codes handler"
+        ]
+    },
+    {
         "id": "cfg_s7_plc",
         "type": "s7 endpoint",
         "transport": "iso-on-tcp",
@@ -500,7 +634,7 @@
         "type": "function",
         "z": "eb215f26ea0f2ebd",
         "name": "retry logic",
-        "func": "msg._retry = context.get(\"retry_count\") || 0;\n\nif (msg._retry > 3){ \n    node.warn(`[Retry] Failed after ${msg._retry} attempts.`);\n    context.set(\"retry_count\", 0)\n    return [null, msg]; // Output 2: Give up\n}\n\nmsg._retry = msg._retry + 1\ncontext.set(\"retry_count\", msg._retry)\nmsg.delay = msg._retry * 2000;          // 2s, 4s, 6s, 8s backoff\nmsg.payload = msg._origPayload;         // Restore original payload\n\nnode.log(`[Retry] Retrying ${msg.payload} for ${msg._retry} time`);\ndelete msg.error;\nreturn [msg, null];                     // Output 1: Loop back to Delay\n",
+        "func": "msg._retry = context.get(\"retry_count\") || 0;\n\nif (msg._retry > 3){ \n    node.warn(`[Retry] Failed after ${msg._retry} attempts.`);\n    // context.set(\"retry_count\", 0)\n    return [null, msg]; // Output 2: Give up\n}\n\nmsg._retry = msg._retry + 1\ncontext.set(\"retry_count\", msg._retry)\nmsg.delay = msg._retry * 2000;          // 2s, 4s, 6s, 8s backoff\nmsg.payload = msg._origPayload;         // Restore original payload\n\nnode.log(`[Retry] Retrying ${msg.payload} for ${msg._retry} time`);\ndelete msg.error;\nreturn [msg, null];                     // Output 1: Loop back to Delay\n",
         "outputs": 2,
         "timeout": 0,
         "noerr": 0,
@@ -513,9 +647,7 @@
             [
                 "a366ea9af9c693e7"
             ],
-            [
-                "0d953fd41ea10951"
-            ]
+            []
         ]
     },
     {
@@ -542,20 +674,299 @@
         ]
     },
     {
-        "id": "0d953fd41ea10951",
+        "id": "e455de8a8608df80",
+        "type": "change",
+        "z": "aa577a84765212f2",
+        "name": "Backup",
+        "rules": [
+            {
+                "t": "set",
+                "p": "originalPayload",
+                "pt": "msg",
+                "to": "payload",
+                "tot": "msg"
+            },
+            {
+                "t": "set",
+                "p": "headers",
+                "pt": "msg",
+                "to": "{\t   \"idempotency-key\": req.headers.\"idempotency-key\" ? req.headers.\"idempotency-key\" : _msgid,\t   \"content-type\": req.headers.\"content-type\"\t}",
+                "tot": "jsonata"
+            },
+            {
+                "t": "set",
+                "p": "requestTimeout",
+                "pt": "msg",
+                "to": "$env(\"Timeout\") ? $number($env(\"Timeout\")) : 5000",
+                "tot": "jsonata"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 180,
+        "y": 260,
+        "wires": [
+            [
+                "b96a9a06d0191284"
+            ]
+        ]
+    },
+    {
+        "id": "9433036e27b9840e",
+        "type": "http request",
+        "z": "aa577a84765212f2",
+        "name": "",
+        "method": "POST",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [
+            {
+                "keyType": "other",
+                "keyValue": "",
+                "valueType": "other",
+                "valueValue": ""
+            }
+        ],
+        "x": 650,
+        "y": 260,
+        "wires": [
+            [
+                "0339058af3c1a7e4"
+            ]
+        ]
+    },
+    {
+        "id": "0339058af3c1a7e4",
+        "type": "switch",
+        "z": "aa577a84765212f2",
+        "name": "Response Behaviour",
+        "property": "statusCode",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "btwn",
+                "v": "502",
+                "vt": "num",
+                "v2": "504",
+                "v2t": "num"
+            },
+            {
+                "t": "btwn",
+                "v": "200",
+                "vt": "num",
+                "v2": "399",
+                "v2t": "num"
+            },
+            {
+                "t": "btwn",
+                "v": "400",
+                "vt": "num",
+                "v2": "499",
+                "v2t": "num"
+            },
+            {
+                "t": "regex",
+                "v": "^[A-Z_]+$",
+                "vt": "str",
+                "case": true
+            },
+            {
+                "t": "else"
+            }
+        ],
+        "checkall": "false",
+        "repair": false,
+        "outputs": 5,
+        "x": 840,
+        "y": 260,
+        "wires": [
+            [
+                "069952f66130dba5"
+            ],
+            [],
+            [
+                "ace7bb6e677efa0b"
+            ],
+            [
+                "0675b585a304e69f"
+            ],
+            []
+        ],
+        "outputLabels": [
+            "502-504",
+            "200-399",
+            "400-499",
+            "",
+            "500/501 & >=505 & retry failures"
+        ]
+    },
+    {
+        "id": "069952f66130dba5",
+        "type": "function",
+        "z": "aa577a84765212f2",
+        "name": "retry logic",
+        "func": "msg._retry = msg._retry || 0;\n\nif (msg._retry > 3){ \n    let message =  `[Retry] Failed after ${msg._retry} attempts, `\n    msg.payload = { error:`upstream_unavailable, ${message}`};\n    node.warn(message)\n    return [null, msg]; // Output 2: Give up\n}\n\nmsg._retry = msg._retry + 1;\ncontext.set(\"retry_count\", msg._retry);\n\nmsg.delay = msg._retry * 2000;          // 2s, 4s, 6s, 8s backoff\nmsg.payload = msg.originalPayload;         // Restore original payload\n\nnode.warn(`[Retry] Retrying ${JSON.stringify(msg.payload)} for ${msg._retry} time`);\ndelete msg.error;\nreturn [msg, null];                     // Output 1: Loop back to Delay\n",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 660,
+        "y": 140,
+        "wires": [
+            [
+                "90cd242e4c542c06"
+            ],
+            []
+        ]
+    },
+    {
+        "id": "90cd242e4c542c06",
+        "type": "delay",
+        "z": "aa577a84765212f2",
+        "name": "delay",
+        "pauseType": "delayv",
+        "timeout": "5",
+        "timeoutUnits": "seconds",
+        "rate": "1",
+        "nbRateUnits": "1",
+        "rateUnits": "second",
+        "randomFirst": "1",
+        "randomLast": "5",
+        "randomUnits": "seconds",
+        "drop": false,
+        "allowrate": false,
+        "outputs": 1,
+        "x": 850,
+        "y": 120,
+        "wires": [
+            [
+                "e455de8a8608df80"
+            ]
+        ]
+    },
+    {
+        "id": "924bdd3abc7652cf",
+        "type": "catch",
+        "z": "aa577a84765212f2",
+        "name": "",
+        "scope": [
+            "9433036e27b9840e"
+        ],
+        "uncaught": false,
+        "x": 190,
+        "y": 140,
+        "wires": [
+            [
+                "94e01d834f5f7732"
+            ]
+        ]
+    },
+    {
+        "id": "0675b585a304e69f",
+        "type": "change",
+        "z": "aa577a84765212f2",
+        "name": "StatusCode handler",
+        "rules": [
+            {
+                "t": "set",
+                "p": "statusCode",
+                "pt": "msg",
+                "to": "502",
+                "tot": "num"
+            },
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "{\"error\":\"upstream_unavailable\"}",
+                "tot": "json"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 1080,
+        "y": 280,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "b96a9a06d0191284",
+        "type": "function",
+        "z": "aa577a84765212f2",
+        "name": "Request node prechecks",
+        "func": "if (msg.url) return [msg, null];                 // output 1 → http request\n\nnode.warn(\"URL env var is not set\");\nmsg.statusCode = 500;                            // a real number\nmsg.headers = {};\nmsg.payload = { error: \"upstream_url_misconfigured\"};\nreturn [null, msg];                              // output 2 → Subflow output 3",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 390,
+        "y": 260,
+        "wires": [
+            [
+                "9433036e27b9840e"
+            ],
+            []
+        ]
+    },
+    {
+        "id": "94e01d834f5f7732",
         "type": "debug",
-        "z": "eb215f26ea0f2ebd",
-        "name": "debug 5",
+        "z": "aa577a84765212f2",
+        "name": "debug 1",
         "active": true,
         "tosidebar": true,
         "console": false,
         "tostatus": false,
-        "complete": "false",
+        "complete": "true",
+        "targetType": "full",
         "statusVal": "",
         "statusType": "auto",
-        "x": 360,
-        "y": 160,
+        "x": 320,
+        "y": 140,
         "wires": []
+    },
+    {
+        "id": "ace7bb6e677efa0b",
+        "type": "change",
+        "z": "aa577a84765212f2",
+        "name": "StatusCode handler",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "{\"error\":\"bad_data\"}",
+                "tot": "json"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 1120,
+        "y": 220,
+        "wires": [
+            []
+        ]
     },
     {
         "id": "cfg_init_inject",
@@ -1030,6 +1441,7 @@
         "id": "43b32cbedb2a2978",
         "type": "http request",
         "z": "35544751eb2cc324",
+        "d": true,
         "name": "POST kitting_status (Started)",
         "method": "POST",
         "ret": "txt",
@@ -1049,8 +1461,8 @@
                 "valueValue": ""
             }
         ],
-        "x": 1620,
-        "y": 800,
+        "x": 1700,
+        "y": 960,
         "wires": [
             [
                 "875ee350cc5940a5"
@@ -1073,7 +1485,7 @@
         "repair": false,
         "outputs": 1,
         "x": 770,
-        "y": 1080,
+        "y": 1220,
         "wires": [
             [
                 "48fa10d4ce60d74e"
@@ -1084,6 +1496,7 @@
         "id": "87d4f9b3dd402c07",
         "type": "http request",
         "z": "35544751eb2cc324",
+        "d": true,
         "name": "POST kitting_status (Completed)",
         "method": "POST",
         "ret": "txt",
@@ -1104,7 +1517,7 @@
             }
         ],
         "x": 1640,
-        "y": 1080,
+        "y": 1360,
         "wires": [
             [
                 "475d175ca14b5b0b"
@@ -1170,7 +1583,7 @@
         "finalize": "",
         "libs": [],
         "x": 950,
-        "y": 1300,
+        "y": 1600,
         "wires": [
             []
         ],
@@ -1189,7 +1602,7 @@
         "finalize": "",
         "libs": [],
         "x": 940,
-        "y": 1400,
+        "y": 1700,
         "wires": [
             []
         ],
@@ -1211,7 +1624,7 @@
         "y": 800,
         "wires": [
             [
-                "bd322bdff140b02f"
+                "a6e771334146ba96"
             ]
         ],
         "info": "Reads the Batch ID and Container ID stored in Node-RED flow context from PLC DB116 inputs, validates both values, and retrieves the configured Mendix Kitting Status endpoint. Prepares the Kitting Started payload with Started: true and Completed: false, then forwards the request to the HTTP Request node to update Mendix."
@@ -1229,10 +1642,10 @@
         "finalize": "",
         "libs": [],
         "x": 1110,
-        "y": 1080,
+        "y": 1220,
         "wires": [
             [
-                "48860d2e2ce892f3"
+                "b023bffa21fc5c20"
             ]
         ],
         "info": "Reads the Batch ID and Container ID stored in Node-RED flow context from PLC DB116 inputs, validates both values, and retrieves the configured Mendix Kitting Status endpoint. Prepares the Kitting Completed payload with Started: true and Completed: true, then forwards the request to the HTTP Request node to update Mendix."
@@ -1250,7 +1663,7 @@
         "targetType": "full",
         "statusVal": "",
         "statusType": "auto",
-        "x": 2190,
+        "x": 1710,
         "y": 780,
         "wires": []
     },
@@ -1284,8 +1697,8 @@
         "targetType": "full",
         "statusVal": "",
         "statusType": "auto",
-        "x": 2130,
-        "y": 1060,
+        "x": 1750,
+        "y": 1200,
         "wires": []
     },
     {
@@ -1355,7 +1768,7 @@
         "name": "kitting_complete",
         "info": "Reads the stored Batch ID and Container ID, prepares the Kitting Completed payload, and sends the status update to Mendix.\n\nPLC → Node-RED → Mendix",
         "x": 200,
-        "y": 1080,
+        "y": 1220,
         "wires": []
     },
     {
@@ -1365,7 +1778,7 @@
         "name": "step4_container_id",
         "info": "Reads the Container ID from PLC DB116 and stores it in Node-RED flow context for Kitting status updates.\n\nPLC → Node-RED ",
         "x": 190,
-        "y": 1300,
+        "y": 1600,
         "wires": []
     },
     {
@@ -1375,7 +1788,7 @@
         "name": "step4_batch_id",
         "info": "Reads the Batch ID from PLC DB116 and stores it in Node-RED flow context for Kitting status updates.\n\nPLC → Node-RED",
         "x": 200,
-        "y": 1400,
+        "y": 1700,
         "wires": []
     },
     {
@@ -1385,7 +1798,7 @@
         "name": "CatchError",
         "info": "Captures runtime errors from Station 3 nodes and sends error details to the Debug node for monitoring and troubleshooting.",
         "x": 220,
-        "y": 1480,
+        "y": 1780,
         "wires": []
     },
     {
@@ -1396,7 +1809,7 @@
         "scope": null,
         "uncaught": false,
         "x": 380,
-        "y": 1480,
+        "y": 1780,
         "wires": [
             [
                 "05b133bb0267cfe7"
@@ -1417,7 +1830,7 @@
         "statusVal": "",
         "statusType": "auto",
         "x": 600,
-        "y": 1480,
+        "y": 1780,
         "wires": []
     },
     {
@@ -1496,7 +1909,7 @@
         "payload": "",
         "payloadType": "date",
         "x": 360,
-        "y": 1580,
+        "y": 1880,
         "wires": [
             [
                 "839b7a816753e822"
@@ -1517,7 +1930,7 @@
         "finalize": "",
         "libs": [],
         "x": 540,
-        "y": 1580,
+        "y": 1880,
         "wires": [
             []
         ]
@@ -1649,6 +2062,7 @@
         "id": "475d175ca14b5b0b",
         "type": "switch",
         "z": "35544751eb2cc324",
+        "d": true,
         "name": "",
         "property": "statusCode",
         "propertyType": "msg",
@@ -1675,11 +2089,9 @@
         "repair": false,
         "outputs": 3,
         "x": 1870,
-        "y": 1080,
+        "y": 1360,
         "wires": [
-            [
-                "abb4f6f63cccab37"
-            ],
+            [],
             [
                 "cbd203d4f7204438"
             ],
@@ -1692,13 +2104,14 @@
         "id": "d53628e2e3b4fc5d",
         "type": "catch",
         "z": "35544751eb2cc324",
+        "d": true,
         "name": "",
         "scope": [
             "87d4f9b3dd402c07"
         ],
         "uncaught": false,
         "x": 1390,
-        "y": 1220,
+        "y": 1500,
         "wires": [
             [
                 "cbd203d4f7204438"
@@ -1709,6 +2122,7 @@
         "id": "48860d2e2ce892f3",
         "type": "change",
         "z": "35544751eb2cc324",
+        "d": true,
         "name": "Backup",
         "rules": [
             {
@@ -1725,7 +2139,7 @@
         "to": "",
         "reg": false,
         "x": 1380,
-        "y": 1080,
+        "y": 1360,
         "wires": [
             [
                 "87d4f9b3dd402c07"
@@ -1736,9 +2150,10 @@
         "id": "cbd203d4f7204438",
         "type": "subflow:eb215f26ea0f2ebd",
         "z": "35544751eb2cc324",
+        "d": true,
         "name": "",
         "x": 1650,
-        "y": 1220,
+        "y": 1500,
         "wires": [
             [
                 "87d4f9b3dd402c07"
@@ -1749,6 +2164,7 @@
         "id": "bd322bdff140b02f",
         "type": "change",
         "z": "35544751eb2cc324",
+        "d": true,
         "name": "Backup",
         "rules": [
             {
@@ -1764,8 +2180,8 @@
         "from": "",
         "to": "",
         "reg": false,
-        "x": 1340,
-        "y": 800,
+        "x": 1420,
+        "y": 960,
         "wires": [
             [
                 "43b32cbedb2a2978"
@@ -1776,6 +2192,7 @@
         "id": "875ee350cc5940a5",
         "type": "switch",
         "z": "35544751eb2cc324",
+        "d": true,
         "name": "",
         "property": "statusCode",
         "propertyType": "msg",
@@ -1801,12 +2218,10 @@
         "checkall": "false",
         "repair": false,
         "outputs": 3,
-        "x": 1850,
-        "y": 800,
+        "x": 1930,
+        "y": 960,
         "wires": [
-            [
-                "2fe3977cf76f6055"
-            ],
+            [],
             [
                 "19afeb94a9e4535f"
             ],
@@ -1819,9 +2234,10 @@
         "id": "19afeb94a9e4535f",
         "type": "subflow:eb215f26ea0f2ebd",
         "z": "35544751eb2cc324",
+        "d": true,
         "name": "",
-        "x": 1630,
-        "y": 940,
+        "x": 1710,
+        "y": 1100,
         "wires": [
             [
                 "43b32cbedb2a2978"
@@ -1832,13 +2248,14 @@
         "id": "e52462179bc49557",
         "type": "catch",
         "z": "35544751eb2cc324",
+        "d": true,
         "name": "",
         "scope": [
             "43b32cbedb2a2978"
         ],
         "uncaught": false,
-        "x": 1390,
-        "y": 940,
+        "x": 1470,
+        "y": 1100,
         "wires": [
             [
                 "19afeb94a9e4535f"
@@ -1906,7 +2323,7 @@
         "diff": true,
         "name": "DB116.DBX0.3 (kitting_complete_trigger)",
         "x": 480,
-        "y": 1080,
+        "y": 1220,
         "wires": [
             [
                 "020a876259ba8b27"
@@ -1923,7 +2340,7 @@
         "diff": false,
         "name": "Read DB116.S2.40 (step4_container_id)",
         "x": 480,
-        "y": 1300,
+        "y": 1600,
         "wires": [
             [
                 "c57101f430fdeb52"
@@ -1940,7 +2357,7 @@
         "diff": false,
         "name": "Read DB116.S258.40 (step4_batch_id)",
         "x": 470,
-        "y": 1400,
+        "y": 1700,
         "wires": [
             [
                 "536390ff0f51fd89"
@@ -1971,6 +2388,38 @@
         "wires": []
     },
     {
+        "id": "b023bffa21fc5c20",
+        "type": "subflow:aa577a84765212f2",
+        "z": "35544751eb2cc324",
+        "name": "",
+        "x": 1430,
+        "y": 1220,
+        "wires": [
+            [
+                "abb4f6f63cccab37"
+            ],
+            [],
+            [],
+            []
+        ]
+    },
+    {
+        "id": "a6e771334146ba96",
+        "type": "subflow:aa577a84765212f2",
+        "z": "35544751eb2cc324",
+        "name": "",
+        "x": 1430,
+        "y": 800,
+        "wires": [
+            [
+                "2fe3977cf76f6055"
+            ],
+            [],
+            [],
+            []
+        ]
+    },
+    {
         "id": "b28c11efda7cf634",
         "type": "switch",
         "z": "39ecd6f30730e6c3",
@@ -1985,8 +2434,8 @@
         "checkall": "true",
         "repair": false,
         "outputs": 1,
-        "x": 730,
-        "y": 2940,
+        "x": 700,
+        "y": 3220,
         "wires": [
             [
                 "589c9ee6769294a9"
@@ -2005,11 +2454,11 @@
         "initialize": "",
         "finalize": "",
         "libs": [],
-        "x": 1050,
-        "y": 2940,
+        "x": 1020,
+        "y": 3220,
         "wires": [
             [
-                "e17ca04db8e31f96"
+                "fccb69abf0c32c4a"
             ]
         ],
         "info": "Prepares a POST request to the AMR API (asrs_drop) with status: true when a pallet reaches \r\nthe ASRS drop position. Logs the API URL for debugging and forwards the request to the HTTP \r\nRequest node."
@@ -2018,6 +2467,7 @@
         "id": "733a73d7335b8987",
         "type": "http request",
         "z": "39ecd6f30730e6c3",
+        "d": true,
         "name": "POST AMR asrs_drop",
         "method": "POST",
         "ret": "txt",
@@ -2043,8 +2493,8 @@
                 "valueValue": ""
             }
         ],
-        "x": 1640,
-        "y": 2940,
+        "x": 1600,
+        "y": 3420,
         "wires": [
             [
                 "4892994a3156f584"
@@ -2067,7 +2517,7 @@
         "repair": false,
         "outputs": 1,
         "x": 730,
-        "y": 3180,
+        "y": 3660,
         "wires": [
             [
                 "ecfae7249a27c1d3"
@@ -2087,10 +2537,10 @@
         "finalize": "",
         "libs": [],
         "x": 1010,
-        "y": 3180,
+        "y": 3660,
         "wires": [
             [
-                "65b8b2ab90c55854"
+                "7d2cb98e60f9a22b"
             ]
         ],
         "info": "Prepares a POST request to the AMR API (pallet_at_station1) with status: true when a pallet reaches \r\nStation 1. Logs the API URL for debugging and forwards the request to the HTTP Request node."
@@ -2099,6 +2549,7 @@
         "id": "07e4fa97311c1c5c",
         "type": "http request",
         "z": "39ecd6f30730e6c3",
+        "d": true,
         "name": "POST AMR pallet_at_station1",
         "method": "POST",
         "ret": "txt",
@@ -2124,8 +2575,8 @@
                 "valueValue": ""
             }
         ],
-        "x": 1670,
-        "y": 3180,
+        "x": 1590,
+        "y": 3800,
         "wires": [
             [
                 "e7810d9702416a25"
@@ -2148,7 +2599,7 @@
         "repair": false,
         "outputs": 1,
         "x": 790,
-        "y": 2700,
+        "y": 2820,
         "wires": [
             [
                 "c7eb1e4429105dfa"
@@ -2168,10 +2619,10 @@
         "finalize": "",
         "libs": [],
         "x": 1120,
-        "y": 2700,
+        "y": 2820,
         "wires": [
             [
-                "02452b642c5d5e28"
+                "b95bc5dc59c45b91"
             ]
         ],
         "info": "Prepares a POST request to the Mendix confirmation API with DropPalletConfirmation: true when Station 1 \r\nis ready to receive a pallet. Logs the API URL for debugging and forwards the request to the HTTP Request \r\nnode."
@@ -2180,6 +2631,7 @@
         "id": "b235e105f40cbc87",
         "type": "http request",
         "z": "39ecd6f30730e6c3",
+        "d": true,
         "name": "POST Mendix Confirmation",
         "method": "POST",
         "ret": "txt",
@@ -2205,8 +2657,8 @@
                 "valueValue": ""
             }
         ],
-        "x": 1640,
-        "y": 2700,
+        "x": 1660,
+        "y": 2920,
         "wires": [
             [
                 "c0f263ef83245d9d"
@@ -2707,7 +3159,7 @@
         "name": "ready_at_station",
         "info": "Monitors the PLC ready_to_receive_at_station1 \nsignal. Detects a rising edge (False to True) \nand sends DropPalletConfirmation true to Mendix.\n\nPLC → Node-RED → Mendix",
         "x": 180,
-        "y": 2700,
+        "y": 2820,
         "wires": []
     },
     {
@@ -2726,8 +3178,8 @@
         "z": "39ecd6f30730e6c3",
         "name": "pallat_asrs",
         "info": "Monitors the PLC pallet_at_asrs_drop signal. \nDetects a rising edge when a pallet reaches \nthe ASRS drop position and sends a status update \nto the AMR API.\n\nPLC → Node-RED → AMR",
-        "x": 200,
-        "y": 2940,
+        "x": 170,
+        "y": 3220,
         "wires": []
     },
     {
@@ -2737,7 +3189,7 @@
         "name": "pallet_at_station",
         "info": "Monitors the PLC pallet_at_station1 signal. \nDetects a rising edge when a pallet arrives \nat Station 1 and notifies the AMR API.\n\nPLC → Node-RED → AMR",
         "x": 180,
-        "y": 3180,
+        "y": 3660,
         "wires": []
     },
     {
@@ -2814,8 +3266,8 @@
         "targetType": "msg",
         "statusVal": "",
         "statusType": "auto",
-        "x": 2240,
-        "y": 2680,
+        "x": 1740,
+        "y": 2800,
         "wires": []
     },
     {
@@ -2848,8 +3300,8 @@
         "targetType": "msg",
         "statusVal": "",
         "statusType": "auto",
-        "x": 2250,
-        "y": 2920,
+        "x": 1570,
+        "y": 3200,
         "wires": []
     },
     {
@@ -2865,8 +3317,8 @@
         "targetType": "full",
         "statusVal": "",
         "statusType": "auto",
-        "x": 2300,
-        "y": 3140,
+        "x": 1660,
+        "y": 3640,
         "wires": []
     },
     {
@@ -3204,7 +3656,7 @@
         "y": 2460,
         "wires": [
             [
-                "f5c088d85bb9c7e7"
+                "1f7b2a51bd2ebe5b"
             ]
         ]
     },
@@ -3212,6 +3664,7 @@
         "id": "1fcdb6c8d8e7f048",
         "type": "http request",
         "z": "39ecd6f30730e6c3",
+        "d": true,
         "name": "POST Mendix ASRS Ready",
         "method": "POST",
         "ret": "txt",
@@ -3237,8 +3690,8 @@
                 "valueValue": ""
             }
         ],
-        "x": 1600,
-        "y": 2460,
+        "x": 1640,
+        "y": 2540,
         "wires": [
             [
                 "9134e94b4607b9c4"
@@ -3258,7 +3711,7 @@
         "targetType": "msg",
         "statusVal": "",
         "statusType": "auto",
-        "x": 2130,
+        "x": 1730,
         "y": 2440,
         "wires": []
     },
@@ -3279,8 +3732,8 @@
         "name": "",
         "scope": null,
         "uncaught": false,
-        "x": 360,
-        "y": 3360,
+        "x": 300,
+        "y": 4040,
         "wires": [
             [
                 "7ca3f5f6c53a8632"
@@ -3300,8 +3753,8 @@
         "targetType": "full",
         "statusVal": "",
         "statusType": "auto",
-        "x": 580,
-        "y": 3360,
+        "x": 520,
+        "y": 4040,
         "wires": []
     },
     {
@@ -3310,8 +3763,8 @@
         "z": "39ecd6f30730e6c3",
         "name": "catch_all",
         "info": "Captures errors generated by all the \nnodes across the AMR flows. Routes the \ncaptured error messages to the Debug node \nfor monitoring and troubleshooting, helping \nidentify issues such as PLC communication \nfailures, HTTP request errors, endpoint \nconnectivity problems, and Function node \nerrors.",
-        "x": 200,
-        "y": 3360,
+        "x": 140,
+        "y": 4040,
         "wires": []
     },
     {
@@ -4392,6 +4845,7 @@
         "id": "9134e94b4607b9c4",
         "type": "switch",
         "z": "39ecd6f30730e6c3",
+        "d": true,
         "name": "",
         "property": "statusCode",
         "propertyType": "msg",
@@ -4417,12 +4871,10 @@
         "checkall": "false",
         "repair": false,
         "outputs": 3,
-        "x": 1850,
-        "y": 2460,
+        "x": 1890,
+        "y": 2540,
         "wires": [
-            [
-                "005577141221ef5d"
-            ],
+            [],
             [
                 "1b4d8f1b1344786a"
             ],
@@ -4435,6 +4887,95 @@
         "id": "f5c088d85bb9c7e7",
         "type": "change",
         "z": "39ecd6f30730e6c3",
+        "d": true,
+        "name": "Backup",
+        "rules": [
+            {
+                "t": "set",
+                "p": "_origPayload",
+                "pt": "msg",
+                "to": "payload",
+                "tot": "msg"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 1380,
+        "y": 2540,
+        "wires": [
+            [
+                "1fcdb6c8d8e7f048"
+            ]
+        ]
+    },
+    {
+        "id": "1b4d8f1b1344786a",
+        "type": "subflow:eb215f26ea0f2ebd",
+        "z": "39ecd6f30730e6c3",
+        "d": true,
+        "name": "",
+        "x": 1730,
+        "y": 2640,
+        "wires": [
+            [
+                "1fcdb6c8d8e7f048"
+            ]
+        ]
+    },
+    {
+        "id": "7c539d2f25086e49",
+        "type": "catch",
+        "z": "39ecd6f30730e6c3",
+        "d": true,
+        "name": "",
+        "scope": [
+            "1fcdb6c8d8e7f048"
+        ],
+        "uncaught": false,
+        "x": 1510,
+        "y": 2640,
+        "wires": [
+            [
+                "1b4d8f1b1344786a"
+            ]
+        ]
+    },
+    {
+        "id": "02452b642c5d5e28",
+        "type": "change",
+        "z": "39ecd6f30730e6c3",
+        "d": true,
+        "name": "Backup",
+        "rules": [
+            {
+                "t": "set",
+                "p": "_origPayload",
+                "pt": "msg",
+                "to": "payload",
+                "tot": "msg"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 1400,
+        "y": 2920,
+        "wires": [
+            [
+                "b235e105f40cbc87"
+            ]
+        ]
+    },
+    {
+        "id": "e17ca04db8e31f96",
+        "type": "change",
+        "z": "39ecd6f30730e6c3",
+        "d": true,
         "name": "Backup",
         "rules": [
             {
@@ -4451,91 +4992,7 @@
         "to": "",
         "reg": false,
         "x": 1340,
-        "y": 2460,
-        "wires": [
-            [
-                "1fcdb6c8d8e7f048"
-            ]
-        ]
-    },
-    {
-        "id": "1b4d8f1b1344786a",
-        "type": "subflow:eb215f26ea0f2ebd",
-        "z": "39ecd6f30730e6c3",
-        "name": "",
-        "x": 1690,
-        "y": 2560,
-        "wires": [
-            [
-                "1fcdb6c8d8e7f048"
-            ]
-        ]
-    },
-    {
-        "id": "7c539d2f25086e49",
-        "type": "catch",
-        "z": "39ecd6f30730e6c3",
-        "name": "",
-        "scope": [
-            "1fcdb6c8d8e7f048"
-        ],
-        "uncaught": false,
-        "x": 1470,
-        "y": 2560,
-        "wires": [
-            [
-                "1b4d8f1b1344786a"
-            ]
-        ]
-    },
-    {
-        "id": "02452b642c5d5e28",
-        "type": "change",
-        "z": "39ecd6f30730e6c3",
-        "name": "Backup",
-        "rules": [
-            {
-                "t": "set",
-                "p": "_origPayload",
-                "pt": "msg",
-                "to": "payload",
-                "tot": "msg"
-            }
-        ],
-        "action": "",
-        "property": "",
-        "from": "",
-        "to": "",
-        "reg": false,
-        "x": 1380,
-        "y": 2700,
-        "wires": [
-            [
-                "b235e105f40cbc87"
-            ]
-        ]
-    },
-    {
-        "id": "e17ca04db8e31f96",
-        "type": "change",
-        "z": "39ecd6f30730e6c3",
-        "name": "Backup",
-        "rules": [
-            {
-                "t": "set",
-                "p": "_origPayload",
-                "pt": "msg",
-                "to": "payload",
-                "tot": "msg"
-            }
-        ],
-        "action": "",
-        "property": "",
-        "from": "",
-        "to": "",
-        "reg": false,
-        "x": 1380,
-        "y": 2940,
+        "y": 3420,
         "wires": [
             [
                 "733a73d7335b8987"
@@ -4546,6 +5003,7 @@
         "id": "65b8b2ab90c55854",
         "type": "change",
         "z": "39ecd6f30730e6c3",
+        "d": true,
         "name": "Backup",
         "rules": [
             {
@@ -4561,8 +5019,8 @@
         "from": "",
         "to": "",
         "reg": false,
-        "x": 1380,
-        "y": 3180,
+        "x": 1300,
+        "y": 3800,
         "wires": [
             [
                 "07e4fa97311c1c5c"
@@ -4573,6 +5031,7 @@
         "id": "c0f263ef83245d9d",
         "type": "switch",
         "z": "39ecd6f30730e6c3",
+        "d": true,
         "name": "",
         "property": "statusCode",
         "propertyType": "msg",
@@ -4598,12 +5057,10 @@
         "checkall": "false",
         "repair": false,
         "outputs": 3,
-        "x": 1930,
-        "y": 2700,
+        "x": 1950,
+        "y": 2920,
         "wires": [
-            [
-                "487e7ebbe2c75130"
-            ],
+            [],
             [
                 "f35fc186d89b600f"
             ],
@@ -4616,6 +5073,7 @@
         "id": "4892994a3156f584",
         "type": "switch",
         "z": "39ecd6f30730e6c3",
+        "d": true,
         "name": "",
         "property": "statusCode",
         "propertyType": "msg",
@@ -4641,12 +5099,10 @@
         "checkall": "false",
         "repair": false,
         "outputs": 3,
-        "x": 1930,
-        "y": 2940,
+        "x": 1890,
+        "y": 3420,
         "wires": [
-            [
-                "4e996e1d2b040efb"
-            ],
+            [],
             [
                 "bb1a644d85473c3f"
             ],
@@ -4659,6 +5115,7 @@
         "id": "e7810d9702416a25",
         "type": "switch",
         "z": "39ecd6f30730e6c3",
+        "d": true,
         "name": "",
         "property": "statusCode",
         "propertyType": "msg",
@@ -4684,12 +5141,10 @@
         "checkall": "false",
         "repair": false,
         "outputs": 3,
-        "x": 1970,
-        "y": 3180,
+        "x": 1890,
+        "y": 3800,
         "wires": [
-            [
-                "d98d7d209997c8e0"
-            ],
+            [],
             [
                 "8da1c2dbf5ecec2c"
             ],
@@ -4702,9 +5157,10 @@
         "id": "f35fc186d89b600f",
         "type": "subflow:eb215f26ea0f2ebd",
         "z": "39ecd6f30730e6c3",
+        "d": true,
         "name": "",
-        "x": 1710,
-        "y": 2820,
+        "x": 1730,
+        "y": 3040,
         "wires": [
             [
                 "b235e105f40cbc87"
@@ -4715,13 +5171,14 @@
         "id": "d348414f85a8b7c1",
         "type": "catch",
         "z": "39ecd6f30730e6c3",
+        "d": true,
         "name": "",
         "scope": [
             "b235e105f40cbc87"
         ],
         "uncaught": false,
-        "x": 1470,
-        "y": 2820,
+        "x": 1490,
+        "y": 3040,
         "wires": [
             [
                 "f35fc186d89b600f"
@@ -4732,9 +5189,10 @@
         "id": "bb1a644d85473c3f",
         "type": "subflow:eb215f26ea0f2ebd",
         "z": "39ecd6f30730e6c3",
+        "d": true,
         "name": "",
-        "x": 1710,
-        "y": 3020,
+        "x": 1670,
+        "y": 3500,
         "wires": [
             [
                 "733a73d7335b8987"
@@ -4745,13 +5203,14 @@
         "id": "907694750499e53f",
         "type": "catch",
         "z": "39ecd6f30730e6c3",
+        "d": true,
         "name": "",
         "scope": [
             "733a73d7335b8987"
         ],
         "uncaught": false,
-        "x": 1470,
-        "y": 3020,
+        "x": 1430,
+        "y": 3500,
         "wires": [
             [
                 "bb1a644d85473c3f"
@@ -4762,9 +5221,10 @@
         "id": "8da1c2dbf5ecec2c",
         "type": "subflow:eb215f26ea0f2ebd",
         "z": "39ecd6f30730e6c3",
+        "d": true,
         "name": "",
-        "x": 1750,
-        "y": 3300,
+        "x": 1670,
+        "y": 3920,
         "wires": [
             [
                 "07e4fa97311c1c5c"
@@ -4775,13 +5235,14 @@
         "id": "3d6ed6d90e7b2cf8",
         "type": "catch",
         "z": "39ecd6f30730e6c3",
+        "d": true,
         "name": "",
         "scope": [
             "07e4fa97311c1c5c"
         ],
         "uncaught": false,
-        "x": 1470,
-        "y": 3300,
+        "x": 1390,
+        "y": 3920,
         "wires": [
             [
                 "8da1c2dbf5ecec2c"
@@ -4797,8 +5258,8 @@
         "variable": "DB57_pallet_at_asrs_drop",
         "diff": true,
         "name": "DB57.DBX0.4 (pallet_at_asrs_drop)",
-        "x": 440,
-        "y": 2940,
+        "x": 410,
+        "y": 3220,
         "wires": [
             [
                 "b28c11efda7cf634"
@@ -4815,7 +5276,7 @@
         "diff": true,
         "name": "DB57.DBX0.5 (pallet_at_station1)",
         "x": 430,
-        "y": 3180,
+        "y": 3660,
         "wires": [
             [
                 "eecf8742f97cf294"
@@ -4832,7 +5293,7 @@
         "diff": true,
         "name": "DB57.DBX0.0 (ready_to_receive_at_station1)",
         "x": 470,
-        "y": 2700,
+        "y": 2820,
         "wires": [
             [
                 "d8e9a87ae9be0aeb"
@@ -4912,6 +5373,70 @@
         "wires": []
     },
     {
+        "id": "1f7b2a51bd2ebe5b",
+        "type": "subflow:aa577a84765212f2",
+        "z": "39ecd6f30730e6c3",
+        "name": "",
+        "x": 1410,
+        "y": 2460,
+        "wires": [
+            [
+                "005577141221ef5d"
+            ],
+            [],
+            [],
+            []
+        ]
+    },
+    {
+        "id": "7d2cb98e60f9a22b",
+        "type": "subflow:aa577a84765212f2",
+        "z": "39ecd6f30730e6c3",
+        "name": "",
+        "x": 1350,
+        "y": 3660,
+        "wires": [
+            [
+                "d98d7d209997c8e0"
+            ],
+            [],
+            [],
+            []
+        ]
+    },
+    {
+        "id": "fccb69abf0c32c4a",
+        "type": "subflow:aa577a84765212f2",
+        "z": "39ecd6f30730e6c3",
+        "name": "",
+        "x": 1310,
+        "y": 3220,
+        "wires": [
+            [
+                "4e996e1d2b040efb"
+            ],
+            [],
+            [],
+            []
+        ]
+    },
+    {
+        "id": "b95bc5dc59c45b91",
+        "type": "subflow:aa577a84765212f2",
+        "z": "39ecd6f30730e6c3",
+        "name": "",
+        "x": 1430,
+        "y": 2820,
+        "wires": [
+            [
+                "487e7ebbe2c75130"
+            ],
+            [],
+            [],
+            []
+        ]
+    },
+    {
         "id": "5e0d2de369734f4e",
         "type": "function",
         "z": "f7293dee5394ce22",
@@ -4927,7 +5452,7 @@
         "y": 100,
         "wires": [
             [
-                "339d7e576085b9ef"
+                "f0ace59c31528808"
             ]
         ],
         "info": "Extracts the required Station 2 data and prepares the MoveIn payload using the container ID, batch ID, operation ID, and task sequence. Sends the operation start status to Mendix with Started set to true and Completed set to false. Prepares the PLC acknowledgement after successful Mendix processing."
@@ -4936,6 +5461,7 @@
         "id": "9aa1224b70bbc8dd",
         "type": "http request",
         "z": "f7293dee5394ce22",
+        "d": true,
         "name": "POST Mendix Status (MoveIn)",
         "method": "POST",
         "ret": "txt",
@@ -4961,8 +5487,8 @@
                 "valueValue": ""
             }
         ],
-        "x": 1890,
-        "y": 100,
+        "x": 1910,
+        "y": 240,
         "wires": [
             [
                 "f5789cf7026b88b7"
@@ -4985,7 +5511,7 @@
         "repair": false,
         "outputs": 1,
         "x": 1250,
-        "y": 1040,
+        "y": 1440,
         "wires": [
             [
                 "ae783dcf7b959953"
@@ -5005,10 +5531,10 @@
         "finalize": "",
         "libs": [],
         "x": 1480,
-        "y": 1040,
+        "y": 1440,
         "wires": [
             [
-                "bd5ba4e035327a3d"
+                "bd86010411d56fbd"
             ]
         ],
         "info": "Extracts the Station 2 completion data from the PLC and prepares the MoveOut payload for Mendix. Sends the operation completion status with Completed set to true and prepares the PLC acknowledgement after successful Mendix processing."
@@ -5017,6 +5543,7 @@
         "id": "9981bf1dc634184b",
         "type": "http request",
         "z": "f7293dee5394ce22",
+        "d": true,
         "name": "POST Mendix Status (MoveOut)",
         "method": "POST",
         "ret": "txt",
@@ -5042,8 +5569,8 @@
                 "valueValue": ""
             }
         ],
-        "x": 1930,
-        "y": 1040,
+        "x": 1910,
+        "y": 1620,
         "wires": [
             [
                 "def236674c8dac42"
@@ -5065,8 +5592,8 @@
         "checkall": "true",
         "repair": false,
         "outputs": 1,
-        "x": 1170,
-        "y": 300,
+        "x": 1090,
+        "y": 580,
         "wires": [
             [
                 "c131a507042e66eb"
@@ -5085,11 +5612,11 @@
         "initialize": "",
         "finalize": "",
         "libs": [],
-        "x": 1410,
-        "y": 300,
+        "x": 1330,
+        "y": 580,
         "wires": [
             [
-                "1f7fcd60d43c2b5c"
+                "c1263ced5ead89ff"
             ]
         ],
         "info": "Extracts the bolt measurement data from the PLC and prepares the required payload for Mendix. Sends the bolt process data to the configured Mendix endpoint and prepares the PLC acknowledgement after successful data transmission."
@@ -5098,6 +5625,7 @@
         "id": "0b75c793f5d740ae",
         "type": "http request",
         "z": "f7293dee5394ce22",
+        "d": true,
         "name": "POST Mendix bolt_data",
         "method": "POST",
         "ret": "txt",
@@ -5123,8 +5651,8 @@
                 "valueValue": ""
             }
         ],
-        "x": 1910,
-        "y": 300,
+        "x": 1830,
+        "y": 720,
         "wires": [
             [
                 "bac31bd3fd3032ab"
@@ -5141,8 +5669,8 @@
         "upload": false,
         "skipBodyParsing": false,
         "swaggerDoc": "",
-        "x": 430,
-        "y": 820,
+        "x": 470,
+        "y": 1080,
         "wires": [
             [
                 "62aaf8509336b7b9"
@@ -5161,8 +5689,8 @@
         "initialize": "",
         "finalize": "",
         "libs": [],
-        "x": 860,
-        "y": 820,
+        "x": 900,
+        "y": 1080,
         "wires": [
             [
                 "726d80469b41225c"
@@ -5180,7 +5708,7 @@
             "content-type": "application/json"
         },
         "x": 1340,
-        "y": 960,
+        "y": 1260,
         "wires": []
     },
     {
@@ -5221,6 +5749,7 @@
         "id": "f5789cf7026b88b7",
         "type": "switch",
         "z": "f7293dee5394ce22",
+        "d": true,
         "name": "",
         "property": "statusCode",
         "propertyType": "msg",
@@ -5246,12 +5775,10 @@
         "checkall": "true",
         "repair": false,
         "outputs": 3,
-        "x": 2110,
-        "y": 100,
+        "x": 2130,
+        "y": 240,
         "wires": [
-            [
-                "7167368b38bfd828"
-            ],
+            [],
             [
                 "1275d5b0dcc67bf6"
             ],
@@ -5279,7 +5806,7 @@
         "from": "",
         "to": "",
         "reg": false,
-        "x": 2300,
+        "x": 2120,
         "y": 80,
         "wires": [
             [
@@ -5314,7 +5841,7 @@
         "to": "",
         "reg": false,
         "x": 770,
-        "y": 1040,
+        "y": 1440,
         "wires": [
             [
                 "28d49cf6fc234bd1"
@@ -5325,6 +5852,7 @@
         "id": "def236674c8dac42",
         "type": "switch",
         "z": "f7293dee5394ce22",
+        "d": true,
         "name": "",
         "property": "statusCode",
         "propertyType": "msg",
@@ -5350,12 +5878,10 @@
         "checkall": "true",
         "repair": false,
         "outputs": 3,
-        "x": 2170,
-        "y": 1040,
+        "x": 2150,
+        "y": 1620,
         "wires": [
-            [
-                "c2deb19c905d193e"
-            ],
+            [],
             [
                 "f6b42c0fcce8c856"
             ],
@@ -5383,8 +5909,8 @@
         "from": "",
         "to": "",
         "reg": false,
-        "x": 2420,
-        "y": 1020,
+        "x": 2020,
+        "y": 1420,
         "wires": [
             [
                 "363a7802c5f1cc98"
@@ -5417,8 +5943,8 @@
         "from": "",
         "to": "",
         "reg": false,
-        "x": 710,
-        "y": 300,
+        "x": 630,
+        "y": 580,
         "wires": [
             [
                 "ed1e00699a355494"
@@ -5429,6 +5955,7 @@
         "id": "bac31bd3fd3032ab",
         "type": "switch",
         "z": "f7293dee5394ce22",
+        "d": true,
         "name": "",
         "property": "statusCode",
         "propertyType": "msg",
@@ -5454,12 +5981,10 @@
         "checkall": "true",
         "repair": false,
         "outputs": 3,
-        "x": 2130,
-        "y": 300,
+        "x": 2050,
+        "y": 720,
         "wires": [
-            [
-                "fdf09b3cb1929354"
-            ],
+            [],
             [
                 "d237f7f8956914d7"
             ],
@@ -5487,8 +6012,8 @@
         "from": "",
         "to": "",
         "reg": false,
-        "x": 2360,
-        "y": 280,
+        "x": 2020,
+        "y": 560,
         "wires": [
             [
                 "5397c6ae280d2c2b"
@@ -5511,8 +6036,8 @@
         "z": "f7293dee5394ce22",
         "name": "process_trigger",
         "info": "Monitors the Process Data Trigger from the PLC, extracts bolt measurement data, and detects the rising edge. Prepares the bolt data payload, sends it to Mendix, and sets the PLC acknowledgement after successful processing.\n\nPLC → Node-RED → Mendix",
-        "x": 180,
-        "y": 300,
+        "x": 100,
+        "y": 580,
         "wires": []
     },
     {
@@ -5521,8 +6046,8 @@
         "z": "f7293dee5394ce22",
         "name": "part_scan",
         "info": "Receives the part scan acknowledgement from Mendix, prepares the PLC write command, updates the Part Scan ACK signal, and returns an HTTP response confirming the request.\n\nMendix → Node-RED → PLC",
-        "x": 220,
-        "y": 820,
+        "x": 260,
+        "y": 1080,
         "wires": []
     },
     {
@@ -5532,7 +6057,7 @@
         "name": "move_out",
         "info": "Monitors the Station Complete Trigger from the PLC, extracts station data, and detects the rising edge. Prepares the MoveOut completion status, sends the operation completion information to Mendix, and sets the PLC acknowledgement after successful processing.\n\nPLC → Node-RED → Mendix",
         "x": 220,
-        "y": 1040,
+        "y": 1440,
         "wires": []
     },
     {
@@ -5542,7 +6067,7 @@
         "name": "CatchError",
         "info": "Captures runtime errors from Station 3 nodes and sends error details to the Debug node for monitoring and troubleshooting.",
         "x": 220,
-        "y": 1160,
+        "y": 1620,
         "wires": []
     },
     {
@@ -5553,7 +6078,7 @@
         "scope": null,
         "uncaught": false,
         "x": 380,
-        "y": 1160,
+        "y": 1620,
         "wires": [
             [
                 "bc2e71caaeaca970"
@@ -5574,7 +6099,7 @@
         "statusVal": "",
         "statusType": "auto",
         "x": 590,
-        "y": 1160,
+        "y": 1620,
         "wires": []
     },
     {
@@ -5632,8 +6157,8 @@
         "septopics": false,
         "property": "payload",
         "topi": "topic",
-        "x": 930,
-        "y": 300,
+        "x": 850,
+        "y": 580,
         "wires": [
             [
                 "bee562a452792858"
@@ -5653,7 +6178,7 @@
         "property": "payload",
         "topi": "topic",
         "x": 1010,
-        "y": 1040,
+        "y": 1440,
         "wires": [
             [
                 "de5c3726c7bd910e"
@@ -5677,8 +6202,8 @@
         "drop": true,
         "allowrate": false,
         "outputs": 1,
-        "x": 640,
-        "y": 820,
+        "x": 680,
+        "y": 1080,
         "wires": [
             [
                 "2b6b9e9395b0d407"
@@ -5694,8 +6219,8 @@
         "headers": {
             "content-type": "application/json"
         },
-        "x": 1320,
-        "y": 900,
+        "x": 1360,
+        "y": 1160,
         "wires": []
     },
     {
@@ -5708,7 +6233,7 @@
         ],
         "uncaught": false,
         "x": 930,
-        "y": 960,
+        "y": 1260,
         "wires": [
             [
                 "9b288d3c631e56bc"
@@ -5724,8 +6249,8 @@
             "2174a53ba01d2087"
         ],
         "uncaught": false,
-        "x": 870,
-        "y": 900,
+        "x": 910,
+        "y": 1160,
         "wires": [
             [
                 "34b7a40813a7ea8f"
@@ -5752,7 +6277,7 @@
         "to": "",
         "reg": false,
         "x": 1120,
-        "y": 960,
+        "y": 1260,
         "wires": [
             [
                 "108e017f7b0f30ca"
@@ -5778,8 +6303,8 @@
         "from": "",
         "to": "",
         "reg": false,
-        "x": 1100,
-        "y": 900,
+        "x": 1140,
+        "y": 1160,
         "wires": [
             [
                 "c5bf336f1a9a1915"
@@ -5807,8 +6332,8 @@
         "checkall": "false",
         "repair": false,
         "outputs": 3,
-        "x": 1070,
-        "y": 820,
+        "x": 1110,
+        "y": 1080,
         "wires": [
             [
                 "2174a53ba01d2087"
@@ -5825,9 +6350,10 @@
         "id": "1275d5b0dcc67bf6",
         "type": "subflow:eb215f26ea0f2ebd",
         "z": "f7293dee5394ce22",
+        "d": true,
         "name": "",
-        "x": 2090,
-        "y": 180,
+        "x": 2110,
+        "y": 320,
         "wires": [
             [
                 "9aa1224b70bbc8dd"
@@ -5838,13 +6364,14 @@
         "id": "3b4b8abe1fcd4be6",
         "type": "catch",
         "z": "f7293dee5394ce22",
+        "d": true,
         "name": "",
         "scope": [
             "9aa1224b70bbc8dd"
         ],
         "uncaught": false,
-        "x": 1910,
-        "y": 180,
+        "x": 1930,
+        "y": 320,
         "wires": [
             [
                 "1275d5b0dcc67bf6"
@@ -5855,6 +6382,7 @@
         "id": "339d7e576085b9ef",
         "type": "change",
         "z": "f7293dee5394ce22",
+        "d": true,
         "name": "Backup",
         "rules": [
             {
@@ -5870,8 +6398,8 @@
         "from": "",
         "to": "",
         "reg": false,
-        "x": 1620,
-        "y": 100,
+        "x": 1680,
+        "y": 240,
         "wires": [
             [
                 "9aa1224b70bbc8dd"
@@ -5882,9 +6410,10 @@
         "id": "d237f7f8956914d7",
         "type": "subflow:eb215f26ea0f2ebd",
         "z": "f7293dee5394ce22",
+        "d": true,
         "name": "",
-        "x": 2090,
-        "y": 420,
+        "x": 2010,
+        "y": 840,
         "wires": [
             [
                 "0b75c793f5d740ae"
@@ -5895,13 +6424,14 @@
         "id": "f9a9d29febb9e686",
         "type": "catch",
         "z": "f7293dee5394ce22",
+        "d": true,
         "name": "",
         "scope": [
             "0b75c793f5d740ae"
         ],
         "uncaught": false,
-        "x": 1890,
-        "y": 420,
+        "x": 1810,
+        "y": 840,
         "wires": [
             [
                 "d237f7f8956914d7"
@@ -5912,6 +6442,7 @@
         "id": "1f7fcd60d43c2b5c",
         "type": "change",
         "z": "f7293dee5394ce22",
+        "d": true,
         "name": "Backup",
         "rules": [
             {
@@ -5928,7 +6459,7 @@
         "to": "",
         "reg": false,
         "x": 1620,
-        "y": 300,
+        "y": 720,
         "wires": [
             [
                 "0b75c793f5d740ae"
@@ -5939,9 +6470,10 @@
         "id": "f6b42c0fcce8c856",
         "type": "subflow:eb215f26ea0f2ebd",
         "z": "f7293dee5394ce22",
+        "d": true,
         "name": "",
-        "x": 2010,
-        "y": 1140,
+        "x": 1990,
+        "y": 1720,
         "wires": [
             [
                 "9981bf1dc634184b"
@@ -5952,13 +6484,14 @@
         "id": "a8a2285e5753b481",
         "type": "catch",
         "z": "f7293dee5394ce22",
+        "d": true,
         "name": "",
         "scope": [
             "9981bf1dc634184b"
         ],
         "uncaught": false,
-        "x": 1830,
-        "y": 1140,
+        "x": 1810,
+        "y": 1720,
         "wires": [
             [
                 "f6b42c0fcce8c856"
@@ -5969,6 +6502,7 @@
         "id": "bd5ba4e035327a3d",
         "type": "change",
         "z": "f7293dee5394ce22",
+        "d": true,
         "name": "Backup",
         "rules": [
             {
@@ -5984,8 +6518,8 @@
         "from": "",
         "to": "",
         "reg": false,
-        "x": 1720,
-        "y": 1040,
+        "x": 1700,
+        "y": 1620,
         "wires": [
             [
                 "9981bf1dc634184b"
@@ -6019,7 +6553,7 @@
         "diff": true,
         "name": "DB113.DBX0.1 (StationCompleteTrigger)",
         "x": 480,
-        "y": 1040,
+        "y": 1440,
         "wires": [
             [
                 "ea889e6406b64f8e"
@@ -6035,8 +6569,8 @@
         "variable": "DB113_ProcessDataTrigger",
         "diff": true,
         "name": "DB113.DBX774.0 (ProcessDataTrigger)",
-        "x": 450,
-        "y": 300,
+        "x": 370,
+        "y": 580,
         "wires": [
             [
                 "c41b57c90a800f22"
@@ -6050,7 +6584,7 @@
         "endpoint": "cfg_s7_plc",
         "variable": "DB113_StationStartACK",
         "name": "DB113.DBX772.0 = ACK",
-        "x": 2530,
+        "x": 2370,
         "y": 80,
         "wires": []
     },
@@ -6061,8 +6595,8 @@
         "endpoint": "cfg_s7_plc",
         "variable": "DB113_StationCompleteACK",
         "name": "DB113.DBX772.1 = ACK",
-        "x": 2670,
-        "y": 1020,
+        "x": 2250,
+        "y": 1420,
         "wires": []
     },
     {
@@ -6072,8 +6606,8 @@
         "endpoint": "cfg_s7_plc",
         "variable": "DB113_ProcessDataReceivedACK",
         "name": "DB113.DBX1556.0 = ACK",
-        "x": 2590,
-        "y": 280,
+        "x": 2270,
+        "y": 560,
         "wires": []
     },
     {
@@ -6083,8 +6617,8 @@
         "endpoint": "cfg_s7_plc",
         "variable": "DB113_PartScanACK",
         "name": "DB113.DBX772.2 = ACK",
-        "x": 1290,
-        "y": 800,
+        "x": 1330,
+        "y": 1060,
         "wires": []
     },
     {
@@ -6097,8 +6631,8 @@
         "variable": "",
         "diff": true,
         "name": "DB113.DBX1572.0(FailDataTrigger)",
-        "x": 440,
-        "y": 560,
+        "x": 360,
+        "y": 840,
         "wires": [
             [
                 "435afeb97652151d"
@@ -6132,8 +6666,8 @@
         "from": "",
         "to": "",
         "reg": false,
-        "x": 710,
-        "y": 560,
+        "x": 630,
+        "y": 840,
         "wires": [
             [
                 "4319678654fdeeb8"
@@ -6153,8 +6687,8 @@
         "septopics": false,
         "property": "payload",
         "topi": "topic",
-        "x": 950,
-        "y": 560,
+        "x": 870,
+        "y": 840,
         "wires": [
             [
                 "4e8ed6bce55d22da"
@@ -6177,8 +6711,8 @@
         "checkall": "true",
         "repair": false,
         "outputs": 1,
-        "x": 1170,
-        "y": 560,
+        "x": 1090,
+        "y": 840,
         "wires": [
             [
                 "73dbe53f7e430b04"
@@ -6198,12 +6732,60 @@
         "initialize": "",
         "finalize": "",
         "libs": [],
-        "x": 1410,
-        "y": 560,
+        "x": 1330,
+        "y": 840,
         "wires": [
             []
         ],
         "info": "Extracts the bolt measurement data from the PLC and prepares the required payload for Mendix. Sends the bolt process data to the configured Mendix endpoint and prepares the PLC acknowledgement after successful data transmission."
+    },
+    {
+        "id": "bd86010411d56fbd",
+        "type": "subflow:aa577a84765212f2",
+        "z": "f7293dee5394ce22",
+        "name": "",
+        "x": 1770,
+        "y": 1440,
+        "wires": [
+            [
+                "c2deb19c905d193e"
+            ],
+            [],
+            [],
+            []
+        ]
+    },
+    {
+        "id": "c1263ced5ead89ff",
+        "type": "subflow:aa577a84765212f2",
+        "z": "f7293dee5394ce22",
+        "name": "",
+        "x": 1790,
+        "y": 580,
+        "wires": [
+            [
+                "fdf09b3cb1929354"
+            ],
+            [],
+            [],
+            []
+        ]
+    },
+    {
+        "id": "f0ace59c31528808",
+        "type": "subflow:aa577a84765212f2",
+        "z": "f7293dee5394ce22",
+        "name": "",
+        "x": 1770,
+        "y": 100,
+        "wires": [
+            [
+                "7167368b38bfd828"
+            ],
+            [],
+            [],
+            []
+        ]
     },
     {
         "id": "ca19f709e70843e2",
@@ -6244,7 +6826,7 @@
         "y": 200,
         "wires": [
             [
-                "c305b134424d2da8"
+                "9bcee7fc0b6fc01e"
             ]
         ],
         "info": "Receives preserved PLC identification data, retrieves the Mendix operation status endpoint, validates the endpoint and required PLC values, prepares the operation start payload with Started = true and Completed = false, and forwards the request to Mendix through an HTTP POST."
@@ -6253,6 +6835,7 @@
         "id": "07bb9c846cf0a6dd",
         "type": "http request",
         "z": "035bde0053962de1",
+        "d": true,
         "name": "POST Mendix Status (MoveIn)",
         "method": "POST",
         "ret": "txt",
@@ -6278,8 +6861,8 @@
                 "valueValue": ""
             }
         ],
-        "x": 1990,
-        "y": 200,
+        "x": 1970,
+        "y": 340,
         "wires": [
             [
                 "50c8a5aeb35baf6c"
@@ -6302,7 +6885,7 @@
         "repair": false,
         "outputs": 1,
         "x": 1310,
-        "y": 560,
+        "y": 600,
         "wires": [
             [
                 "c9b53c6e19681ded"
@@ -6322,11 +6905,10 @@
         "finalize": "",
         "libs": [],
         "x": 1550,
-        "y": 560,
+        "y": 600,
         "wires": [
             [
-                "ec7d5740b12e5de3",
-                "f6905a68b54b60e4"
+                "9a8a680102b7a608"
             ]
         ],
         "info": "Receives preserved PLC identification and bearing press measurement data, retrieves the Mendix Press Data endpoint, validates the endpoint and required PLC values, prepares the press data payload containing force, distance, batch ID, container ID, operation ID, and task sequence, and forwards the request to Mendix through an HTTP POST."
@@ -6335,6 +6917,7 @@
         "id": "b13bfe2f6b947cab",
         "type": "http request",
         "z": "035bde0053962de1",
+        "d": true,
         "name": "POST Mendix press_data",
         "method": "POST",
         "ret": "txt",
@@ -6360,8 +6943,8 @@
                 "valueValue": ""
             }
         ],
-        "x": 1990,
-        "y": 560,
+        "x": 2010,
+        "y": 760,
         "wires": [
             [
                 "b1c9021f6f4de6c8"
@@ -6384,7 +6967,7 @@
         "repair": false,
         "outputs": 1,
         "x": 1310,
-        "y": 860,
+        "y": 1040,
         "wires": [
             [
                 "25c7e9f204cc1aea"
@@ -6404,10 +6987,10 @@
         "finalize": "",
         "libs": [],
         "x": 1540,
-        "y": 860,
+        "y": 1040,
         "wires": [
             [
-                "cfe9b666e2d1ea4d"
+                "fb772bfad6bd3d4a"
             ]
         ],
         "info": "Receives preserved PLC identification data, retrieves the Mendix operation status endpoint, validates the endpoint and required PLC values, prepares the operation completion payload with Started = false and Completed = true, and forwards the request to Mendix through an HTTP POST."
@@ -6416,6 +6999,7 @@
         "id": "6fe6e88cbcdd3eed",
         "type": "http request",
         "z": "035bde0053962de1",
+        "d": true,
         "name": "POST Mendix Status (MoveOut)",
         "method": "POST",
         "ret": "txt",
@@ -6442,7 +7026,7 @@
             }
         ],
         "x": 2030,
-        "y": 860,
+        "y": 1140,
         "wires": [
             [
                 "847d4e87ea5836e2"
@@ -6453,6 +7037,7 @@
         "id": "50c8a5aeb35baf6c",
         "type": "switch",
         "z": "035bde0053962de1",
+        "d": true,
         "name": "",
         "property": "statusCode",
         "propertyType": "msg",
@@ -6478,12 +7063,10 @@
         "checkall": "true",
         "repair": false,
         "outputs": 3,
-        "x": 2210,
-        "y": 200,
+        "x": 2190,
+        "y": 340,
         "wires": [
-            [
-                "464d6939aa307bae"
-            ],
+            [],
             [
                 "64083e1d169a0ca5"
             ],
@@ -6580,7 +7163,7 @@
         "to": "",
         "reg": false,
         "x": 750,
-        "y": 560,
+        "y": 600,
         "wires": [
             [
                 "e92ae44491d03bbf"
@@ -6607,7 +7190,7 @@
         "to": "",
         "reg": false,
         "x": 2380,
-        "y": 540,
+        "y": 580,
         "wires": [
             [
                 "d1f8b4962ce744ca"
@@ -6641,7 +7224,7 @@
         "to": "",
         "reg": false,
         "x": 790,
-        "y": 860,
+        "y": 1040,
         "wires": [
             [
                 "1a21397aa8ca31d9"
@@ -6668,7 +7251,7 @@
         "to": "",
         "reg": false,
         "x": 2420,
-        "y": 840,
+        "y": 1020,
         "wires": [
             [
                 "051696e6a3cce563"
@@ -6692,7 +7275,7 @@
         "name": "process_data",
         "info": "Reads the PLC process data trigger and extracts the container ID, batch ID, operation ID, task sequence, force, and distance. Sends the bearing press measurements to Mendix. Writes the Process Data ACK to the PLC only after a successful HTTP response.\n\nPLC → Node-RED → Mendix",
         "x": 190,
-        "y": 560,
+        "y": 600,
         "wires": []
     },
     {
@@ -6702,7 +7285,7 @@
         "name": "station_complete ",
         "info": "Reads the PLC station completion trigger and extracts the container ID, batch ID, operation ID, and task sequence. Sends the operation completion status to Mendix using dynamic PLC data. Writes the Station Complete ACK to the PLC only after a successful HTTP response.\n\nPLC → Node-RED → Mendix",
         "x": 200,
-        "y": 860,
+        "y": 1040,
         "wires": []
     },
     {
@@ -6713,7 +7296,7 @@
         "scope": null,
         "uncaught": false,
         "x": 380,
-        "y": 980,
+        "y": 1160,
         "wires": [
             [
                 "6561eb6e20a7a70c"
@@ -6734,7 +7317,7 @@
         "statusVal": "",
         "statusType": "auto",
         "x": 590,
-        "y": 980,
+        "y": 1160,
         "wires": []
     },
     {
@@ -6744,7 +7327,7 @@
         "name": "CatchError",
         "info": "Captures runtime errors from Station 3 nodes and sends error details to the Debug node for monitoring and troubleshooting.",
         "x": 220,
-        "y": 980,
+        "y": 1160,
         "wires": []
     },
     {
@@ -6760,7 +7343,7 @@
         "property": "payload",
         "topi": "topic",
         "x": 1030,
-        "y": 560,
+        "y": 600,
         "wires": [
             [
                 "414a8c6dfefde9d7"
@@ -6780,7 +7363,7 @@
         "property": "payload",
         "topi": "topic",
         "x": 1050,
-        "y": 860,
+        "y": 1040,
         "wires": [
             [
                 "822d3b118137e5f4"
@@ -6811,6 +7394,7 @@
         "id": "c305b134424d2da8",
         "type": "change",
         "z": "035bde0053962de1",
+        "d": true,
         "name": "Backup",
         "rules": [
             {
@@ -6826,8 +7410,8 @@
         "from": "",
         "to": "",
         "reg": false,
-        "x": 1740,
-        "y": 200,
+        "x": 1720,
+        "y": 340,
         "wires": [
             [
                 "07bb9c846cf0a6dd"
@@ -6838,6 +7422,7 @@
         "id": "ec7d5740b12e5de3",
         "type": "change",
         "z": "035bde0053962de1",
+        "d": true,
         "name": "Backup",
         "rules": [
             {
@@ -6853,8 +7438,8 @@
         "from": "",
         "to": "",
         "reg": false,
-        "x": 1780,
-        "y": 560,
+        "x": 1800,
+        "y": 760,
         "wires": [
             [
                 "b13bfe2f6b947cab"
@@ -6865,6 +7450,7 @@
         "id": "cfe9b666e2d1ea4d",
         "type": "change",
         "z": "035bde0053962de1",
+        "d": true,
         "name": "Backup",
         "rules": [
             {
@@ -6880,8 +7466,8 @@
         "from": "",
         "to": "",
         "reg": false,
-        "x": 1740,
-        "y": 860,
+        "x": 1760,
+        "y": 1140,
         "wires": [
             [
                 "6fe6e88cbcdd3eed"
@@ -6892,9 +7478,10 @@
         "id": "64083e1d169a0ca5",
         "type": "subflow:eb215f26ea0f2ebd",
         "z": "035bde0053962de1",
+        "d": true,
         "name": "",
-        "x": 2150,
-        "y": 320,
+        "x": 2130,
+        "y": 460,
         "wires": [
             [
                 "07bb9c846cf0a6dd"
@@ -6905,9 +7492,10 @@
         "id": "3a0d49155eb7d3b6",
         "type": "subflow:eb215f26ea0f2ebd",
         "z": "035bde0053962de1",
+        "d": true,
         "name": "",
-        "x": 2170,
-        "y": 680,
+        "x": 2190,
+        "y": 880,
         "wires": [
             [
                 "b13bfe2f6b947cab"
@@ -6918,9 +7506,10 @@
         "id": "f260cad73cf9003b",
         "type": "subflow:eb215f26ea0f2ebd",
         "z": "035bde0053962de1",
+        "d": true,
         "name": "",
         "x": 2190,
-        "y": 1000,
+        "y": 1280,
         "wires": [
             [
                 "6fe6e88cbcdd3eed"
@@ -6931,6 +7520,7 @@
         "id": "b1c9021f6f4de6c8",
         "type": "switch",
         "z": "035bde0053962de1",
+        "d": true,
         "name": "",
         "property": "statusCode",
         "propertyType": "msg",
@@ -6956,12 +7546,10 @@
         "checkall": "true",
         "repair": false,
         "outputs": 3,
-        "x": 2210,
-        "y": 560,
+        "x": 2230,
+        "y": 760,
         "wires": [
-            [
-                "4685422ffd9b1f53"
-            ],
+            [],
             [
                 "3a0d49155eb7d3b6"
             ],
@@ -6974,6 +7562,7 @@
         "id": "847d4e87ea5836e2",
         "type": "switch",
         "z": "035bde0053962de1",
+        "d": true,
         "name": "",
         "property": "statusCode",
         "propertyType": "msg",
@@ -7000,11 +7589,9 @@
         "repair": false,
         "outputs": 3,
         "x": 2250,
-        "y": 860,
+        "y": 1140,
         "wires": [
-            [
-                "ff7b38ec78df8e4b"
-            ],
+            [],
             [
                 "f260cad73cf9003b"
             ],
@@ -7017,13 +7604,14 @@
         "id": "438ed62128cd51de",
         "type": "catch",
         "z": "035bde0053962de1",
+        "d": true,
         "name": "",
         "scope": [
             "6fe6e88cbcdd3eed"
         ],
         "uncaught": false,
         "x": 1990,
-        "y": 1000,
+        "y": 1280,
         "wires": [
             [
                 "f260cad73cf9003b"
@@ -7034,13 +7622,14 @@
         "id": "11cccc7eb20a8c2c",
         "type": "catch",
         "z": "035bde0053962de1",
+        "d": true,
         "name": "",
         "scope": [
             "b13bfe2f6b947cab"
         ],
         "uncaught": false,
-        "x": 1990,
-        "y": 680,
+        "x": 2010,
+        "y": 880,
         "wires": [
             [
                 "3a0d49155eb7d3b6"
@@ -7051,13 +7640,14 @@
         "id": "ac6d9bfb2a74b685",
         "type": "catch",
         "z": "035bde0053962de1",
+        "d": true,
         "name": "",
         "scope": [
             "07bb9c846cf0a6dd"
         ],
         "uncaught": false,
-        "x": 1950,
-        "y": 320,
+        "x": 1930,
+        "y": 460,
         "wires": [
             [
                 "64083e1d169a0ca5"
@@ -7091,7 +7681,7 @@
         "diff": true,
         "name": "DB3.DBX774.0 (PROCESS_DATA_TRIG)",
         "x": 460,
-        "y": 560,
+        "y": 600,
         "wires": [
             [
                 "4f7a236ac8f76586"
@@ -7108,7 +7698,7 @@
         "diff": true,
         "name": "DB3.DBX0.1 (STATION_COMPLETE_TRIG)",
         "x": 490,
-        "y": 860,
+        "y": 1040,
         "wires": [
             [
                 "231505ff22b0311e"
@@ -7134,7 +7724,7 @@
         "variable": "DB3_PROCESS_DATA_ACK",
         "name": "DB3.DBX1554.0 = ACK",
         "x": 2630,
-        "y": 540,
+        "y": 580,
         "wires": []
     },
     {
@@ -7145,25 +7735,56 @@
         "variable": "DB3_STATION_COMPLETE_ACK",
         "name": "DB3.DBX772.1 = ACK",
         "x": 2660,
-        "y": 840,
+        "y": 1020,
         "wires": []
     },
     {
-        "id": "f6905a68b54b60e4",
-        "type": "debug",
+        "id": "9bcee7fc0b6fc01e",
+        "type": "subflow:aa577a84765212f2",
         "z": "035bde0053962de1",
-        "name": "debug 1",
-        "active": true,
-        "tosidebar": true,
-        "console": false,
-        "tostatus": false,
-        "complete": "true",
-        "targetType": "full",
-        "statusVal": "",
-        "statusType": "auto",
-        "x": 1760,
-        "y": 420,
-        "wires": []
+        "name": "",
+        "x": 1950,
+        "y": 200,
+        "wires": [
+            [
+                "464d6939aa307bae"
+            ],
+            [],
+            [],
+            []
+        ]
+    },
+    {
+        "id": "9a8a680102b7a608",
+        "type": "subflow:aa577a84765212f2",
+        "z": "035bde0053962de1",
+        "name": "",
+        "x": 1970,
+        "y": 600,
+        "wires": [
+            [
+                "4685422ffd9b1f53"
+            ],
+            [],
+            [],
+            []
+        ]
+    },
+    {
+        "id": "fb772bfad6bd3d4a",
+        "type": "subflow:aa577a84765212f2",
+        "z": "035bde0053962de1",
+        "name": "",
+        "x": 1910,
+        "y": 1040,
+        "wires": [
+            [
+                "ff7b38ec78df8e4b"
+            ],
+            [],
+            [],
+            []
+        ]
     },
     {
         "id": "s3_movein_sw",
@@ -7204,7 +7825,7 @@
         "y": 160,
         "wires": [
             [
-                "2a56f9bcdd57b174"
+                "b58110e79d202354"
             ]
         ],
         "info": "Receives preserved Station 3 PLC identification data, retrieves the Mendix operation status endpoint, validates the endpoint and required PLC values, prepares the operation start payload with Started = true and Completed = false, and forwards the request to Mendix through an HTTP POST."
@@ -7213,6 +7834,7 @@
         "id": "s3_movein_http",
         "type": "http request",
         "z": "tab_station3",
+        "d": true,
         "name": "POST Mendix Status (MoveIn)",
         "method": "POST",
         "ret": "txt",
@@ -7238,8 +7860,8 @@
                 "valueValue": ""
             }
         ],
-        "x": 1910,
-        "y": 160,
+        "x": 2210,
+        "y": 260,
         "wires": [
             [
                 "c66497e61f8193f4"
@@ -7285,7 +7907,7 @@
         "y": 1100,
         "wires": [
             [
-                "de71a3974ee7d625"
+                "5012d85c1ff43417"
             ]
         ],
         "info": "Receives preserved Station 3 PLC identification data, retrieves the Mendix operation status endpoint, validates the endpoint and required PLC values, prepares the operation completion payload with Started = false and Completed = true, and forwards the request to Mendix through an HTTP POST."
@@ -7294,6 +7916,7 @@
         "id": "s3_moveout_http",
         "type": "http request",
         "z": "tab_station3",
+        "d": true,
         "name": "POST Mendix Status (MoveOut)",
         "method": "POST",
         "ret": "txt",
@@ -7320,7 +7943,7 @@
             }
         ],
         "x": 2030,
-        "y": 1100,
+        "y": 1320,
         "wires": [
             [
                 "fc43f17c4cd55a31"
@@ -7366,8 +7989,7 @@
         "y": 480,
         "wires": [
             [
-                "36d9525a7bceb3cb",
-                "fcd23d9efe5b7565"
+                "7bbc970699901531"
             ]
         ],
         "info": "Receives preserved PLC identification and vision inspection data, retrieves the Mendix vision endpoint, validates the endpoint and required identification fields, maps the inspection results into the Vision JSON payload, and forwards the prepared data to Mendix through an HTTP POST."
@@ -7376,6 +7998,7 @@
         "id": "s3_vision_http",
         "type": "http request",
         "z": "tab_station3",
+        "d": true,
         "name": "POST Mendix vision_data",
         "method": "POST",
         "ret": "txt",
@@ -7402,7 +8025,7 @@
             }
         ],
         "x": 2010,
-        "y": 480,
+        "y": 640,
         "wires": [
             [
                 "a9b98204369e8bcb"
@@ -7459,12 +8082,10 @@
         "type": "http response",
         "z": "tab_station3",
         "name": "Decision Reply",
-        "statusCode": "200",
-        "headers": {
-            "content-type": "application/json"
-        },
-        "x": 1360,
-        "y": 880,
+        "statusCode": "",
+        "headers": {},
+        "x": 1500,
+        "y": 960,
         "wires": []
     },
     {
@@ -7827,8 +8448,8 @@
             "s3_decision_nok_s7"
         ],
         "uncaught": false,
-        "x": 930,
-        "y": 880,
+        "x": 890,
+        "y": 920,
         "wires": [
             [
                 "8e30b275c02b6f23"
@@ -7845,8 +8466,8 @@
             "s3_decision_ok_s7"
         ],
         "uncaught": false,
-        "x": 830,
-        "y": 960,
+        "x": 870,
+        "y": 1000,
         "wires": [
             [
                 "0acbfbe1eebff95d"
@@ -7862,8 +8483,8 @@
         "headers": {
             "content-type": "application/json"
         },
-        "x": 1260,
-        "y": 960,
+        "x": 1180,
+        "y": 820,
         "wires": []
     },
     {
@@ -7906,11 +8527,11 @@
         "from": "",
         "to": "",
         "reg": false,
-        "x": 1140,
-        "y": 880,
+        "x": 1100,
+        "y": 920,
         "wires": [
             [
-                "s3_decision_out"
+                "3693c4095c34925b"
             ]
         ]
     },
@@ -7926,6 +8547,13 @@
                 "pt": "msg",
                 "to": "{\"status\":\"error\",\"message\":\"PLC not connected\"}",
                 "tot": "json"
+            },
+            {
+                "t": "set",
+                "p": "statusCode",
+                "pt": "msg",
+                "to": "500",
+                "tot": "num"
             }
         ],
         "action": "",
@@ -7933,11 +8561,11 @@
         "from": "",
         "to": "",
         "reg": false,
-        "x": 1040,
-        "y": 960,
+        "x": 1100,
+        "y": 1000,
         "wires": [
             [
-                "adfaae3fc07b0cfe"
+                "3693c4095c34925b"
             ]
         ]
     },
@@ -7945,6 +8573,7 @@
         "id": "c66497e61f8193f4",
         "type": "switch",
         "z": "tab_station3",
+        "d": true,
         "name": "",
         "property": "statusCode",
         "propertyType": "msg",
@@ -7970,12 +8599,10 @@
         "checkall": "true",
         "repair": false,
         "outputs": 3,
-        "x": 2150,
-        "y": 160,
+        "x": 2450,
+        "y": 260,
         "wires": [
-            [
-                "be225fce6bad6c3a"
-            ],
+            [],
             [
                 "b436dfa079f46568"
             ],
@@ -7988,6 +8615,7 @@
         "id": "a9b98204369e8bcb",
         "type": "switch",
         "z": "tab_station3",
+        "d": true,
         "name": "",
         "property": "statusCode",
         "propertyType": "msg",
@@ -8014,11 +8642,9 @@
         "repair": false,
         "outputs": 3,
         "x": 2210,
-        "y": 480,
+        "y": 640,
         "wires": [
-            [
-                "26ae07f0ba270f11"
-            ],
+            [],
             [
                 "58b77a6386882d86"
             ],
@@ -8031,6 +8657,7 @@
         "id": "fc43f17c4cd55a31",
         "type": "switch",
         "z": "tab_station3",
+        "d": true,
         "name": "",
         "property": "statusCode",
         "propertyType": "msg",
@@ -8057,11 +8684,9 @@
         "repair": false,
         "outputs": 3,
         "x": 2250,
-        "y": 1100,
+        "y": 1320,
         "wires": [
-            [
-                "01c3499d3e76467e"
-            ],
+            [],
             [
                 "cc1aa3eeb88506ab"
             ],
@@ -8074,9 +8699,10 @@
         "id": "cc1aa3eeb88506ab",
         "type": "subflow:eb215f26ea0f2ebd",
         "z": "tab_station3",
+        "d": true,
         "name": "",
         "x": 2130,
-        "y": 1200,
+        "y": 1420,
         "wires": [
             [
                 "s3_moveout_http"
@@ -8087,9 +8713,10 @@
         "id": "58b77a6386882d86",
         "type": "subflow:eb215f26ea0f2ebd",
         "z": "tab_station3",
+        "d": true,
         "name": "",
         "x": 2090,
-        "y": 580,
+        "y": 740,
         "wires": [
             [
                 "s3_vision_http"
@@ -8100,9 +8727,10 @@
         "id": "b436dfa079f46568",
         "type": "subflow:eb215f26ea0f2ebd",
         "z": "tab_station3",
+        "d": true,
         "name": "",
-        "x": 2050,
-        "y": 260,
+        "x": 2350,
+        "y": 360,
         "wires": [
             [
                 "s3_movein_http"
@@ -8113,13 +8741,14 @@
         "id": "499d94fd151f6be2",
         "type": "catch",
         "z": "tab_station3",
+        "d": true,
         "name": "",
         "scope": [
             "s3_moveout_http"
         ],
         "uncaught": false,
         "x": 1950,
-        "y": 1200,
+        "y": 1420,
         "wires": [
             [
                 "cc1aa3eeb88506ab"
@@ -8130,13 +8759,14 @@
         "id": "a2a5a9634c2249f0",
         "type": "catch",
         "z": "tab_station3",
+        "d": true,
         "name": "",
         "scope": [
             "s3_vision_http"
         ],
         "uncaught": false,
         "x": 1910,
-        "y": 580,
+        "y": 740,
         "wires": [
             [
                 "58b77a6386882d86"
@@ -8147,13 +8777,14 @@
         "id": "07d9c41475433fbf",
         "type": "catch",
         "z": "tab_station3",
+        "d": true,
         "name": "",
         "scope": [
             "s3_movein_http"
         ],
         "uncaught": false,
-        "x": 1870,
-        "y": 260,
+        "x": 2170,
+        "y": 360,
         "wires": [
             [
                 "b436dfa079f46568"
@@ -8164,6 +8795,7 @@
         "id": "2a56f9bcdd57b174",
         "type": "change",
         "z": "tab_station3",
+        "d": true,
         "name": "Backup",
         "rules": [
             {
@@ -8179,8 +8811,8 @@
         "from": "",
         "to": "",
         "reg": false,
-        "x": 1680,
-        "y": 160,
+        "x": 1980,
+        "y": 260,
         "wires": [
             [
                 "s3_movein_http"
@@ -8191,6 +8823,7 @@
         "id": "36d9525a7bceb3cb",
         "type": "change",
         "z": "tab_station3",
+        "d": true,
         "name": "Backup",
         "rules": [
             {
@@ -8207,7 +8840,7 @@
         "to": "",
         "reg": false,
         "x": 1780,
-        "y": 480,
+        "y": 640,
         "wires": [
             [
                 "s3_vision_http"
@@ -8218,6 +8851,7 @@
         "id": "de71a3974ee7d625",
         "type": "change",
         "z": "tab_station3",
+        "d": true,
         "name": "Backup",
         "rules": [
             {
@@ -8234,7 +8868,7 @@
         "to": "",
         "reg": false,
         "x": 1800,
-        "y": 1100,
+        "y": 1320,
         "wires": [
             [
                 "s3_moveout_http"
@@ -8332,8 +8966,8 @@
         "endpoint": "cfg_s7_plc",
         "variable": "DB45_user_ok",
         "name": "DB45.DBX772.2 (User OK)",
-        "x": 1260,
-        "y": 700,
+        "x": 1220,
+        "y": 660,
         "wires": []
     },
     {
@@ -8343,25 +8977,81 @@
         "endpoint": "cfg_s7_plc",
         "variable": "DB45_user_nok",
         "name": "DB45.DBX772.3 (User NOK)",
-        "x": 1260,
-        "y": 780,
+        "x": 1220,
+        "y": 740,
         "wires": []
     },
     {
-        "id": "fcd23d9efe5b7565",
-        "type": "debug",
+        "id": "5012d85c1ff43417",
+        "type": "subflow:aa577a84765212f2",
         "z": "tab_station3",
-        "name": "debug 2",
-        "active": true,
-        "tosidebar": true,
-        "console": false,
-        "tostatus": false,
-        "complete": "true",
-        "targetType": "full",
-        "statusVal": "",
-        "statusType": "auto",
-        "x": 1740,
-        "y": 380,
-        "wires": []
+        "name": "",
+        "x": 2010,
+        "y": 1100,
+        "wires": [
+            [
+                "01c3499d3e76467e"
+            ],
+            [],
+            [],
+            []
+        ]
+    },
+    {
+        "id": "7bbc970699901531",
+        "type": "subflow:aa577a84765212f2",
+        "z": "tab_station3",
+        "name": "",
+        "x": 1970,
+        "y": 480,
+        "wires": [
+            [
+                "26ae07f0ba270f11"
+            ],
+            [],
+            [],
+            []
+        ]
+    },
+    {
+        "id": "b58110e79d202354",
+        "type": "subflow:aa577a84765212f2",
+        "z": "tab_station3",
+        "name": "",
+        "x": 1910,
+        "y": 160,
+        "wires": [
+            [
+                "be225fce6bad6c3a"
+            ],
+            [],
+            [],
+            []
+        ]
+    },
+    {
+        "id": "3693c4095c34925b",
+        "type": "trigger",
+        "z": "tab_station3",
+        "name": "",
+        "op1": "",
+        "op2": "",
+        "op1type": "pay",
+        "op2type": "nul",
+        "duration": "1",
+        "extend": false,
+        "overrideDelay": false,
+        "units": "s",
+        "reset": "",
+        "bytopic": "topic",
+        "topic": "_msgid",
+        "outputs": 1,
+        "x": 1300,
+        "y": 960,
+        "wires": [
+            [
+                "s3_decision_out"
+            ]
+        ]
     }
 ]
